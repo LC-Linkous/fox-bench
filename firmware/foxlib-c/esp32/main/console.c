@@ -117,6 +117,7 @@ void con_init(void) {
     cfg.rx_buffer_size = 24576; cfg.tx_buffer_size = 4096;
     usb_serial_jtag_driver_install(&cfg);
     usb_serial_jtag_vfs_use_driver();                       /* printf (the banner, log, replies) through the driver, so it does not block when no host reads */
+    usb_serial_jtag_vfs_set_tx_line_endings(ESP_LINE_ENDINGS_LF);   /* no \n -> \r\n on the way out: every line here ends in \r\n already, and the default made it \r\r\n (the page read `send\r`, so its put body never went) */
     setvbuf(stdout, NULL, _IONBF, 0);
     out_lock = xSemaphoreCreateMutex();
     lines = xQueueCreate(64, sizeof(char *));

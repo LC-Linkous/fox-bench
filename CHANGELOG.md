@@ -14,6 +14,20 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### Page 0.18.39 + foxlib-c 0.1.18 — the page's deploy to an ESP32 fox
+
+- The first page deploys to the C3 and C6 (0.1.17) answered `send` and then
+  `put fox.json abandoned: 0 of 617 bytes`: the ESP32 console's VFS turns
+  `\n` into `\r\n` on the way out, the firmware already writes `\r\n`, so
+  every line reached the page as `…\r\r\n` — the page kept one `\r`,
+  `send\r` did not match, and the body never went (the bench script strips
+  them all, which is why its puts worked). The page now strips every
+  trailing `\r` (works with 0.1.17 as flashed); the firmware turns the
+  conversion off (0.1.18), so its lines are what it writes.
+- Three baseline diagnostics on fresh 0.1.17 boards (XIAO C3, C6, S3):
+  `cfg=ok radio=ok`, scan, two-second radio-up from the fox's MAC, back
+  after reload; heap 77 / 181 / 138 KB.
+
 ### Page 0.18.38 — Bench → Run diagnostics
 
 - One button on the Bench tab runs the standard checks in order on whatever

@@ -111,3 +111,15 @@ test('a get whose bytes do not match the announced size or crc is refused', asyn
   link._cmd = line => { if (line === 'get fox.json') { link._emit('size=7 crc32=00000000\r\neyJhIjoxfQ==\r\n.\r\nok\r\n'); return; } orig(line); };
   await assert.rejects(d.readText('fox.json'), /crc/);
 });
+
+test('a console whose VFS doubles the carriage return (\\r\\r\\n per line) still deploys: `send` is matched and the body goes', async () => {
+  // the ESP32 firmware before 0.1.18: every line reached the page as "...\r\r\n"; the page kept one \r and `send\r` was not `send`
+  const link = new FakeConsoleLink({ boardId: 'esp32c3-foxlibc' });
+  const feed = link._feed.bind(link); link._feed = bytes => feed(new TextEncoder().encode(new TextDecoder().decode(bytes).replace(/\r\n/g, '\r\r\n')));
+  const d = new ConsoleDevice(link); await d.connect();
+  const n = await d.writeText('fox.json', JSON.stringify({ template: 'wifi-beacon', id: { callmessage: 'W1ABC' } }));
+  assert.ok(n > 0);
+  const back = JSON.parse(new TextDecoder().decode(await d.readBytes('fox.json')));
+  assert.equal(back.id.callmessage, 'W1ABC');
+  await d.close();
+});

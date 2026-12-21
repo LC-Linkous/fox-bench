@@ -29,7 +29,7 @@ export class ConsoleDevice extends Device {
     this._buf += dec.decode(bytes, { stream: true });
     let i;
     while ((i = this._buf.indexOf('\n')) >= 0) {
-      const line = this._buf.slice(0, i).replace(/\r$/, ''); this._buf = this._buf.slice(i + 1);
+      const line = this._buf.slice(0, i).replace(/\r+$/, ''); this._buf = this._buf.slice(i + 1);   // all of them: a console whose VFS turns \n into \r\n sends \r\r\n (the ESP32 before 0.1.18), and `send\r` is not `send`
       this._line(line);
     }
   }
