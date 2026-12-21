@@ -43,3 +43,14 @@ test('stringifyFoxJson keeps scalar arrays on one line and parses back identical
 test('LIMITS has every constant the firmware parity test reads', () => {
   for (const k of ['JSON_MAX_NODES', 'JSON_MAX_DOUBLES', 'FILE_MAX_BYTES', 'PLAYLIST_MAX', 'SONG_MAX_NOTES', 'SONG_NAME_MAX', 'CFG_MAX_FREQS', 'CFG_MAX_RANGES', 'CALLMESSAGE_MAX']) assert.equal(typeof LIMITS[k], 'number', k);
 });
+
+import { mergedImageProblems } from '../../js/model/uf2.js';
+test('a merged ESP32 image is recognised with the bootloader at 0x0 (C3/C6/S3) or after 0x2000 of 0xFF padding (C5)', () => {
+  const at0 = new Uint8Array(100000); at0[0] = 0xE9;
+  assert.deepEqual(mergedImageProblems(at0, 'x', null), []);
+  const c5 = new Uint8Array(100000).fill(0xFF, 0, 0x2000); c5[0x2000] = 0xE9;
+  assert.deepEqual(mergedImageProblems(c5, 'x', null), []);
+  const junk = new Uint8Array(100000); for (let i = 0; i < junk.length; i++) junk[i] = (i * 13) & 0xff;
+  assert.match(mergedImageProblems(junk, 'x', null).join(' '), /no Espressif image header/);
+  assert.match(mergedImageProblems(at0, 'x', { sha256: 'y', size: 1 }).join(' '), /not the fingerprint's.*fingerprint says 1/);
+});

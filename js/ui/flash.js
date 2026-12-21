@@ -1,7 +1,7 @@
 // flash.js — the Flash CircuitPython card (Board tab) and the batch card (Fleet tab).
 // Both drive flasher/flasher.js (separate Apache-2.0 component) and write the same fleet-log rows as tools/batch_flash.py.
 // SPDX-License-Identifier: GPL-2.0-only
-import { checkImage, foxlibcVersionIn, sha256hex } from '../model/uf2.js';
+import { checkImage, foxlibcVersionIn, sha256hex, mergedImageProblems } from '../model/uf2.js';
 import { cmpVersion } from '../model/compat.js';
 import { h, badge, field, select, check } from './dom.js';
 import { fleet, download } from '../model/profiles.js';
@@ -189,11 +189,7 @@ async function fetchBin(app) {
     if (!r.ok) throw new Error(`HTTP ${r.status} for ${url} — the site builds this file in CI (the esp32 job); a local checkout has it only after an idf.py build, and a chip whose build failed has none`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     const sha = await sha256hex(bytes);
-    const problems = [];
-    if (bytes.length < 65536) problems.push(`only ${bytes.length} B: not a merged image`);
-    if (bytes[0] !== 0xE9) problems.push('does not start with an Espressif image header (0xE9) — not an image for 0x0');
-    if (bi?.sha256 && sha !== bi.sha256) problems.push(`sha256 ${sha.slice(0, 12)}… is not the fingerprint's ${bi.sha256.slice(0, 12)}…`);
-    if (bi?.size && bytes.length !== bi.size) problems.push(`${bytes.length} B, the fingerprint says ${bi.size}`);
+    const problems = mergedImageProblems(bytes, sha, bi);
     if (problems.length) throw new Error(`${url.split('/').pop()} rejected: ${problems.join('; ')}` + (bi?.sha256 ? ' (the site may be mid-deploy: reload the page and try again)' : ''));
     flasher.setImage(url.split('/').pop(), bytes, 'fox-bench');
     bin = { ...bin, source: 'fox-bench', sha256: sha, last: null };

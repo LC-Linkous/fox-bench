@@ -68,3 +68,16 @@ export function foxlibcVersionIn(bytes) {
   }
   return null;
 }
+
+/** What is wrong with a fetched ESP32 image, as a list (empty when nothing is). A merged image begins with the
+ *  bootloader, which sits at 0x0 on the C3/C6/S3 but at 0x2000 on the C5 (0x1000 on the original ESP32): the bytes before
+ *  it are 0xFF padding, so the Espressif header (0xE9) is the first byte that is not padding. */
+export function mergedImageProblems(bytes, sha, bi) {
+  const problems = [];
+  if (bytes.length < 65536) problems.push(`only ${bytes.length} B: not a merged image`);
+  let first = 0; while (first < bytes.length && first <= 0x2000 && bytes[first] === 0xFF) first++;
+  if (bytes[first] !== 0xE9) problems.push(`no Espressif image header (0xE9) at the start${first ? ' or after 0x' + first.toString(16) + ' bytes of padding' : ''} — not a merged image for 0x0`);
+  if (bi?.sha256 && sha !== bi.sha256) problems.push(`sha256 ${sha.slice(0, 12)}… is not the fingerprint's ${bi.sha256.slice(0, 12)}…`);
+  if (bi?.size && bytes.length !== bi.size) problems.push(`${bytes.length} B, the fingerprint says ${bi.size}`);
+  return problems;
+}

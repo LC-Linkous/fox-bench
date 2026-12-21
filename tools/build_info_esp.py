@@ -32,7 +32,7 @@ def main():
         sys.exit(f"the image says FOXLIBC-VERSION:{version}, the repository {repo_version}")
     info = {
         "version": version, "target": a.target,
-        "commit": run("git", "-C", ROOT, "rev-parse", "--short=12", "HEAD") or None,
+        "commit": run("git", "-C", ROOT, "rev-parse", "--short=12", "HEAD") or (os.environ.get("GITHUB_SHA") or "")[:12] or None,   # the IDF container's git refuses the checkout's owner: CI's own sha then
         "idf": run("idf.py", "--version") or os.environ.get("IDF_VERSION") or None,
         "gcc": (run(f"xtensa-{a.target}-elf-gcc" if a.target == "esp32s3" else "riscv32-esp-elf-gcc", "--version").split("\n") or [""])[0] or None,
         "sha256": hashlib.sha256(data).hexdigest(), "size": len(data),

@@ -14,6 +14,16 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### Page 0.18.40 — the C5's image is accepted
+
+- The C5's bootloader sits at `0x2000`, so its merged image begins with
+  8 KB of `0xFF` padding and the Board tab's "starts with `0xE9`" check
+  refused a good file. The header is now looked for after any padding
+  (`mergedImageProblems` in `js/model/uf2.js`, unit-tested for the C3-style
+  and C5-style layouts). `tools/build_info_esp.py` falls back to CI's own
+  commit sha when the IDF container's git refuses the checkout (the
+  fingerprints said `"commit": null`).
+
 ### Page 0.18.39 + foxlib-c 0.1.18 — the page's deploy to an ESP32 fox
 
 - The first page deploys to the C3 and C6 (0.1.17) answered `send` and then
