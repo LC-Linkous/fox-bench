@@ -23,6 +23,7 @@ def pick_target(rep, targets, hw, module):
     """The target this board id belongs to. A board with the radio module is the FM combo (a target with no
     `variants`); a bare board is the chip target (its physical boards listed as variants)."""
     bid = rep["board_id"]
+    if bid in targets: return bid, [bid]      # a foxlib-c fox says its target id in its banner (picofox-foxlibc, esp32c3-foxlibc, ...)
     def ids(h):
         cp = h.get("circuitpython") or {}
         return {cp.get("board_id"), *(cp.get("board_ids") or [])}
@@ -31,7 +32,7 @@ def pick_target(rep, targets, hw, module):
         for h in [t["hardware"], *(t.get("variants") or [])]:
             if bid in ids(hw.get(h, {})):
                 cands.append(tid); break
-    if not cands: sys.exit(f"no target in boards/ has CircuitPython board id {bid!r}")
+    if not cands: sys.exit(f"no target in boards/ has CircuitPython board id {bid!r} (a foxlib-c fox's id is its target id)")
     want_combo = bool(module)
     fit = [c for c in cands if (not targets[c].get("variants")) == want_combo]
     return (fit or cands)[0], cands
@@ -42,7 +43,7 @@ def main():
     ap.add_argument("--page", required=True, help="page version the session ran on (the footer)")
     ap.add_argument("--recording", help="the --record file, named in the row")
     ap.add_argument("--note", default="", help="goes on the result column: findings, anything odd")
-    ap.add_argument("--how", default="`tools/hw_smoke.py` end to end")
+    ap.add_argument("--how", help="default: `tools/hw_smoke.py` end to end, or the page's Bench → Run diagnostics for a report the page wrote")
     ap.add_argument("--target", help="override the target id if the guess is wrong")
     ap.add_argument("--apply", action="store_true", help="write the edits (default: print them)")
     a = ap.parse_args()
@@ -75,8 +76,16 @@ def main():
     if not ran: sys.exit("report has no template that ran on this board (%d skipped) — nothing to close" % len(skipped))
     date = rep["generated"][:10]
     cp = rep.get("cp_version") or rep.get("circuitpython") or "?"
-    fw = f"foxlib {rep.get('foxlib', '?')}, page {a.page}, CircuitPython {cp}"
-    checked = f"{len(passed)}/{len(ran)} templates deployed from the REPL, booted to banner, keyed: {', '.join(passed)}"
+    fw = (f"foxlib {rep.get('foxlib', '?')}, page {a.page}" if str(rep.get("foxlib", "")).startswith("c-")   # the C firmware: no CircuitPython under it
+          else f"foxlib {rep.get('foxlib', '?')}, page {a.page}, CircuitPython {cp}")
+    from_page = rep.get("source") == "page diagnostics"
+    if a.how is None: a.how = "page Bench → Run diagnostics" + (f" (page {rep.get('page')})" if from_page and rep.get("page") else "") if from_page else "`tools/hw_smoke.py` end to end"
+    if from_page:
+        steps = (next(iter(ran.values()), {}) or {}).get("steps") or []
+        checked = f"diagnostics on the template on the board ({', '.join(ran) or '?'}): " + ", ".join(f"{s['step']} {s['status']}" for s in steps)
+        if rep.get("on_air_verified") is False: checked += "; on the air not verified from the page"
+    else:
+        checked = f"{len(passed)}/{len(ran)} templates deployed from the REPL, booted to banner, keyed: {', '.join(passed)}"
     if failed: checked += f"; did not: {', '.join(failed)}"
     if skipped: checked += f"; not offered on this board: {len(skipped)}"
     sniff = rep.get("sniffer")

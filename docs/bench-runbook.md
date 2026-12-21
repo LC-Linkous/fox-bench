@@ -755,6 +755,14 @@ S3's five network templates were run on 2026-11-17/18 and still say
    `--observe 5` for the templates you ran, so the row has a source. Reports
    carry the uid and the callsign: keep them out of git (`git rm --cached`
    one that got in; the fixtures directory is for recordings, not reports).
+   A report from the page — Bench → **Run diagnostics** → *Download report*
+   (`diag-<target>-<uid>-<date>.json`, from page 0.18.38) — closes the same
+   way; its row says which steps passed and that the air was not verified
+   from the page. That is the file to ask a tester for: one button, every
+   family, the same checks in the same order (identify, files, fox.json, a
+   fresh banner, health or status, scan, a two-second key, the fox running
+   again). What it cannot do is hear the fox: a phone or a second radio
+   still says whether the beacon or carrier is there.
 2. **The recording**, if you made one (`--record tests/fixtures/bench/<board>-<date>.json`):
    format 2 is scrubbed (callsign → `W1ABC FOX DE W1ABC`, neighbours →
    `neighbour-N`), so it can be committed as is.

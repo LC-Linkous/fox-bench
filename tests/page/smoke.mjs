@@ -311,6 +311,16 @@ try {
   check(/rssi\s+\d+/.test(await text('#tab-bench pre.out')), 'RSSI logged');
   await page.click('#tab-bench button:has-text("Key")'); await untilTextArgs('#tab-bench pre.out', /key\s+ok/, 20000);   // demo keys for the configured 3 s
   check(/key\s+ok/.test(await text('#tab-bench pre.out')), 'key test logged ok');
+  check(/Run diagnostics/.test(await text('#tab-bench')), 'Bench has the Run diagnostics card');
+  await tab('deploy'); await page.check('#tab-deploy .gate input'); await app(() => { window.foxbench.lastDeploy = null; }); await page.click('#tab-deploy button.btn.primary'); await until(() => !!window.foxbench.lastDeploy, 'an FM deploy before diagnostics', 20000); await settle(300);
+  await tab('bench');
+  await page.click('#tab-bench button:has-text("Run diagnostics")');
+  check(await until(() => window.foxbench.benchDiag?.report && !window.foxbench.benchDiag.running, 'diagnostics', 60000), 'diagnostics ran to the end on the demo FM board');
+  const dg = await app(() => ({ steps: window.foxbench.benchDiag.steps.map(s => s.id + ':' + s.status), rep: window.foxbench.benchDiag.report }));
+  check(dg.steps.join() === 'identify:pass,files:pass,config:pass,banner:pass,health:pass,scan:pass,key:pass,restart:pass', 'every step passed: ' + dg.steps.join(' '));
+  check(dg.rep.source === 'page diagnostics' && dg.rep.templates[dg.rep.template]?.ok === true && dg.rep.templates[dg.rep.template].banner && dg.rep.on_air_verified === false && typeof dg.rep.foxlib === 'string', 'the report is in hw_smoke\'s shape (one template, ok, banner, foxlib), and says the air was not verified');
+  check(/all passed/.test(await text('#tab-bench')) && /Download report/.test(await text('#tab-bench')), 'card shows the verdict and offers the report');
+  check(await untilFleet(r => r.action === 'diag' && /passed/.test(r.notes || '')), 'fleet row: diag');
   await tab('radio');
   await page.click('#tab-radio button:has-text("Probe")'); await untilTextArgs('#tab-radio', /146\.5 MHz accepted/, 10000);
   check(/146\.5 MHz accepted/.test(await text('#tab-radio')), 'probe reports the VHF band');
@@ -728,6 +738,11 @@ try {
   check(await untilFleet(r => r.action === 'deploy' && r.board === 'esp32c3-foxlibc' && /over the console/.test(r.notes || '')), 'fleet row: deploy over the console on the C3');
   await tab('bench');
   check(/On the board/.test(await text('#tab-bench')) && /wifi-beacon/.test(await text('#tab-bench')), 'Bench "On the board" shows the template the fox runs');
+  await page.click('#tab-bench button:has-text("Run diagnostics")');
+  check(await until(() => window.foxbench.benchDiag?.report && !window.foxbench.benchDiag.running, 'diagnostics (console)', 60000), 'diagnostics ran on the console-configured fox');
+  const dgc = await app(() => ({ steps: window.foxbench.benchDiag.steps.map(s => s.id + ':' + s.status), rep: window.foxbench.benchDiag.report }));
+  check(dgc.steps.join() === 'identify:pass,files:pass,config:pass,banner:pass,health:pass,scan:pass,key:pass,restart:pass', 'every step passed over the console: ' + dgc.steps.join(' '));
+  check(dgc.rep.foxlib.startsWith('c-') && dgc.rep.circuitpython === 'none (foxlib-c)' && /^F2:B0:00:00:00:0[0-9A-F]$/.test(dgc.rep.templates['wifi-beacon']?.mac_on_air || ''), 'the report names the C firmware and the MAC the radio came up with: ' + JSON.stringify([dgc.rep.foxlib, dgc.rep.templates['wifi-beacon']?.mac_on_air, dgc.rep.templates['wifi-beacon']?.key]));
   await page.click('#demoBtn'); await settle(400);
   await tab('board'); await page.selectOption('#tab-board select', 'seeed_xiao_esp32c3'); await settle(300);
 

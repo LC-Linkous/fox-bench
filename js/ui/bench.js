@@ -4,6 +4,7 @@ import { h, badge, field, numInput, fill } from './dom.js';
 import { download, fleet } from '../model/profiles.js';
 import { name as nameOnAir, onAir } from '../model/sheet.js';
 import { bleMac } from '../model/netschema.js';
+import * as diag from './diag.js';
 
 let app, root, busy = false;
 // the event log is kept in browser storage (the last 300), as the fleet log is: a key test or health read from this
@@ -11,7 +12,7 @@ let app, root, busy = false;
 const KEY_E = 'fox-bench.bench';
 const events = (() => { try { const v = JSON.parse(localStorage.getItem(KEY_E)); return Array.isArray(v) ? v : []; } catch { return []; } })();
 function keep() { try { localStorage.setItem(KEY_E, JSON.stringify(events.slice(-300))); } catch { /* storage refused: the log lives for this page load */ } }
-export function init(a, el) { app = a; root = el; app.benchEvents = events; app.listeners.add(render); render(); }
+export function init(a, el) { app = a; root = el; app.benchEvents = events; diag.init(a, render); app.listeners.add(render); render(); }
 
 function note(action, detail) { events.push({ t: new Date().toISOString(), uid: app.info?.uid || '', action, detail }); keep(); render(); }
 
@@ -163,6 +164,7 @@ function render() {
     !ready ? h('p.notice.warn', { style: 'border:1px solid var(--edge);border-radius:4px' },
       app.connected ? 'The fox firmware is not on this board yet — deploy first.' : 'Connect a board (or the demo) to use the bench.') : null,
     ready ? onBoardCard() : null,
+    diag.card(),
     h('div.cols', {},
       caps.has('keytest') && app.isNet ? h('div.card', {}, h('h3', {}, 'Radio up'),
         h('p.hint', {},
@@ -264,6 +266,7 @@ function renderConsole() {
   fill(root,
     !con ? h('p.notice.warn', { style: 'border:1px solid var(--edge);border-radius:4px' },
       app.connected && !app.onBoard.listening ? `The ${app.board.drive?.label || 'drive'} is open; the bench talks to the serial console instead. Disconnect, then Listen only.` : 'Listen only on the board\'s serial port (or start the demo) to use the bench.') : null,
+    diag.card(),
     h('div.cols', {},
       h('div.card', {}, h('h3', {}, 'Key test'),
         h('p.hint', {},

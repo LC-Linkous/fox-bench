@@ -31,7 +31,7 @@ import * as tabAbout from './ui/about.js';
 import { state as flashState } from './ui/flash.js';
 
 const KIND_LABEL = { fm: 'FM fox', net: 'Network fox', drive: 'PicoFox' };   // the kind badge in the top bar (body[data-kind] carries the colour)
-const VERSION = '0.18.37';
+const VERSION = '0.18.38';
 /** Tab subtitles that read differently per device family (null = the page's original text). */
 const LEDES = { drive: {
   board: 'Which fox is on the bench, open its USB drive (or use the simulated one). The vendor firmware stays; the page writes its files.',
@@ -445,6 +445,9 @@ export const app = {
     }
     this.device = device;
     this.sideConsole = null;
+    if (this.transport === 'console') {   // a console-configured fox prints its banner on the port the page talks on: keep the last one, as Listen does
+      const prev = device.onLog; device.onLog = (t, cls) => { prev?.(t, cls); const b = parseBanner(t); if (b) { this.lastBanner = b; if (b.foxlib) this.onBoard.foxlibVersion = b.foxlib; this.onBoard.template = (b.template || '').split('/')[0] || null; this.changed('banner'); } };
+    }
     if (kind === 'demo' && this.family === 'foxlib-c') { const { device: c, link } = demoConsole(this.board, this.cfg); c.onLog = (t, cls) => { device.onLog(t, cls); const b = parseBanner(t); if (b) this.lastBanner = b; }; this.sideConsole = c; link.open(); }
     $('#demoBtn').setAttribute('aria-pressed', kind === 'demo' ? 'true' : 'false');
     $('#connectBtn').textContent = 'Disconnect'; $('#listenBtn').hidden = true;

@@ -14,6 +14,24 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### Page 0.18.38 — Bench → Run diagnostics
+
+- One button on the Bench tab runs the standard checks in order on whatever
+  is connected — identify (a fresh read of the board), files, fox.json, a
+  fresh boot banner (`cfg=` `radio=` `id=`), board health (or the PicoFox's
+  `status`), scan, a two-second key or radio-up with the MAC read back
+  against fox.json, battery where there is one, and the fox running again
+  — with a pass / fail / skip-with-reason per step, a fleet row, and a
+  report in `hw_smoke.py`'s `--report` shape that `session_close.py` reads
+  (it knows a page report by `source` and a foxlib-c target by its id). A
+  browser cannot hear the fox, so the card and the report say "not verified
+  on the air" rather than guess. Every family but the drive-configured one;
+  the demo boards and the fake console run it in the smoke test.
+- A console-configured fox's banner on its own port is kept as the last
+  banner on a Connect, as it is on Listen; the console's `key` answers the
+  firmware's full `ok` line; the fake's network `key` answers like the
+  firmware (`ok wifi-ap … (MAC) for 2.0 s`, `err:` for an unbuilt kind).
+
 ### foxlib-c 0.1.17 — the first ESP32-C3 on the air
 
 - The first `hw_smoke` session on a C-firmware ESP32 (XIAO C3, 0.1.15 +

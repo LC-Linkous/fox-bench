@@ -82,7 +82,7 @@ export class ConsoleDevice extends Device {
   async bench(action, args = {}) {
     const need = r => { if (!r.ok) throw new Error(r.error || 'failed'); return r; };
     switch (action) {
-      case 'key': { const s = args.seconds || 3; need(await this.command(`key ${s}`, { timeout: s * 1000 + 5000 })); return 'ok'; }
+      case 'key': { const s = args.seconds || 3; const r = need(await this.command(`key ${s}`, { timeout: s * 1000 + 5000 })); return r.okLine || 'ok'; }
       case 'tone': { const s = args.seconds || 2; need(await this.command(`tone ${args.hz || 800} ${s}`, { timeout: s * 1000 + 5000 })); return 'ok'; }
       case 'id': { need(await this.command('id', { timeout: 120000 })); return 'ok'; }
       case 'batt': { const r = need(await this.command('batt')); const m = r.lines.join(' ').match(/charging=(\w+)/); return m ? (m[1] === 'yes' ? 'charging' : 'charger idle — battery full, or no USB power') : r.lines.join(' '); }
@@ -196,7 +196,14 @@ export class FakeConsoleLink extends Link {
       case 'health': reply(`{"free": 180000, "after_import": 180000, "import_s": 0, "with_fox": 150000, "foxlib": "c-${FAKE_VERSION}", "fatal": null}\r\nok`); break;
       case 'help': reply('fox-bench PicoFox console\r\n  status            banner line, revision, charging, drive, files\r\n  key <s>           unmodulated carrier for s seconds (max 60)\r\n  tone <hz> <s>     carrier with a tone\r\n  id                send the ID once now\r\n  freq <mhz>        retune until the next reload\r\n  atten <0-127>     attenuator code now (rev 3 boards; dB per step not yet metered)\r\n  batt              charging state (no voltage sense on this board)\r\n  files | put <name> <size> | get <name> | rm <name>\r\n  reload | stop | uid | version | reboot | bootsel\r\nok'); break;
       case 'status': reply(`${this.banner().split('\r\n')[1]}\r\nuptime=${Math.floor((Date.now() - this._t0) / 1000)}s reset=power_on version=${FAKE_VERSION}\r\nrevision=${this.revision} si5351=ok carrier=${(this.carrier * 1e6).toFixed(1)} keyed=${this.keyed ? 1 : 0} attenuation=${this.atten} i2c_write_us=78 i2c_errors=0 core1=ok correction_ppm=0.0 state=${this.keyed ? 1 : 0}\r\ncharging=${this.charging ? 'yes' : 'no'} host_drive=no host_writes=0 dirty=0\r\nfiles: board.json 77  README.txt 212  defaults.json 1830  fox.json 1830\r\nok`); break;
-      case 'key': { const s = parseFloat(a[0] || '2'); if (!(s > 0 && s <= 60)) { reply('err: 0 < s <= 60'); break; } this.keyed = true; reply(`keyed ${s.toFixed(1)} s`); this._emit('ok\r\n', s * 1000 + this.latency); this._timers.push(setTimeout(() => { this.keyed = false; }, s * 1000)); break; }
+      case 'key': { const s = parseFloat(a[0] || '2'); if (!(s > 0 && s <= 60)) { reply('err: 0 < s <= 60'); break; } this.keyed = true;
+        if (this.boardId.startsWith('esp32')) {   // a network fox answers like foxlib's key_for: kind, name, the address the radio came up with, the time
+          let cfg = {}; try { cfg = JSON.parse(dec.decode(this.files.get('fox.json') || this.files.get('defaults.json') || new Uint8Array())); } catch { /* defaults */ }
+          const kind = cfg.net?.kind || 'wifi-ap'; if (kind !== 'wifi-ap') { reply('err: this kind is not in this firmware yet'); this.keyed = false; break; }
+          reply(`wifi-ap up: ${cfg.id?.callmessage || this.callsign} (${(cfg.net?.mac || 'F2:B0:00:00:00:01').toUpperCase()}) for ${s.toFixed(0)} s`);
+          this._emit(`ok wifi-ap ${cfg.id?.callmessage || this.callsign} (${(cfg.net?.mac || 'F2:B0:00:00:00:01').toUpperCase()}) for ${s.toFixed(1)} s\r\n`, s * 1000 + this.latency); this._timers.push(setTimeout(() => { this.keyed = false; }, s * 1000)); break;
+        }
+        reply(`keyed ${s.toFixed(1)} s`); this._emit('ok\r\n', s * 1000 + this.latency); this._timers.push(setTimeout(() => { this.keyed = false; }, s * 1000)); break; }
       case 'tone': { const hz = parseFloat(a[0] || '0'), s = parseFloat(a[1] || '2'); if (!(hz >= 50 && hz <= 4000 && s > 0 && s <= 60)) { reply('err: tone <50-4000 hz> <s<=60>'); break; } reply(`tone ${hz.toFixed(0)} Hz ${s.toFixed(1)} s`); this._emit('ok\r\n', s * 1000 + this.latency); break; }
       case 'id': reply(`morse: ${this.callsign}`); this._emit('ok\r\n', 300); break;
       case 'batt': reply(`batt charging=${this.charging ? 'yes' : 'no'} volts=none note=${this.charging ? 'charger_active' : 'charger_idle(full_or_no_usb_power)'}\r\nok`); break;
