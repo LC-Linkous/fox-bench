@@ -170,26 +170,32 @@ jobs:
   # fox-bench's C firmware for the Espressif boards (firmware/foxlib-c/esp32): built in Espressif's own IDF container,
   # pinned by tag, one target per matrix row; the merged .bin and its fingerprint are what the site serves. The host
   # syntax check (host_check/) runs in the foxlib-c job without the SDK; this is the real build.
-  # The targets are experimental: one chip failing to build (the C5 is a preview target in this IDF) must not hold the
-  # page and the stable boards' images back, so a red row is a warning here and deploy copies whichever images built.
+  # The targets are experimental: one chip failing to build must not hold the page and the stable boards' images
+  # back, so a red row is a warning here and deploy copies whichever images built.
+  # The IDF is per target: the C3, C6 and S3 build on 5.4.2 (the version their on-air runs used); the C5 needs 5.5,
+  # the first release that knows the production (v1.0) silicon — a 5.4 build only boots on the preview (v0.x) chips
+  # and loops with "Image requires chip rev <= v0.99" on a shipping XIAO ESP32C5.
   esp32:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: espressif/idf:v5.4.2
+    container: espressif/idf:${{ matrix.idf }}
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        target: [esp32c3, esp32c6, esp32c5, esp32s3]
+        include:
+        - { target: esp32c3, idf: v5.4.2 }
+        - { target: esp32c6, idf: v5.4.2 }
+        - { target: esp32c5, idf: v5.5.1 }
+        - { target: esp32s3, idf: v5.4.2 }
     steps:
       - uses: actions/checkout@v4
-      - name: Build (idf.py set-target ${{ matrix.target }})
+      - name: Build (idf.py set-target ${{ matrix.target }}, IDF ${{ matrix.idf }})
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
           cd firmware/foxlib-c/esp32
-          # the C5 is a preview target in IDF 5.4: idf.py refuses it without --preview
-          idf.py ${{ matrix.target == 'esp32c5' && '--preview' || '' }} set-target ${{ matrix.target }} build
+          idf.py set-target ${{ matrix.target }} build
           idf.py merge-bin -o foxbench-${{ matrix.target }}.bin      # relative to build/: bootloader + partition table + app, flash at 0x0
           python3 ../../../tools/build_info_esp.py build ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
