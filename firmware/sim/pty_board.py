@@ -155,9 +155,10 @@ class ConsoleBoard:
         lines = "FOX template=%s/1.0.1 foxlib=c-0.1.14 board=%s uid=0123456789abcdef cfg=%s radio=ok id=%s freq=none net=%s name=\"%s\" mac=F2:B0:00:00:00:01 clock=%s mem=180000\n" % (
             cfg.get("template", "?"), self.board, st, "set" if call and "N0CALL" not in call else "unset", kind, call, getattr(self, "clock", None) or "unset")
         for k in unbuilt: lines += "  cfg: %s -> default (not in this firmware)\n" % k
-        built = kind in ("wifi-ap", "wifi-probe")      # the C firmware's Wi-Fi kinds (0.1.19); ble waits for its turn
-        if not built: lines += "  note: %s is not in this firmware yet: the fox stays silent\n" % kind
-        return lines + "cycle 0\n" + ("%s up: %s (F2:B0:00:00:00:01) for 15 s\n" % (kind, call) if built else "")
+        # the three kinds are built (wifi-ap, wifi-probe 0.1.19, ble 0.1.21); a ble fox is on the air as a static random address
+        mac = (cfg.get("net") or {}).get("mac") or "F2:B0:00:00:00:01"
+        if kind == "ble": mac = "%02X%s" % (int(mac[:2], 16) | 0xC0, mac[2:])   # (F2 already has both bits set)
+        return lines + "cycle 0\n" + "%s up: %s (%s) for 15 s\n" % (kind, call, mac)
     def live(self, text):
         import base64, json
         cmd, _, arg = text.partition(" ")

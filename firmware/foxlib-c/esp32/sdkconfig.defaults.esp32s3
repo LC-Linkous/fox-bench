@@ -1,0 +1,8 @@
+# The XIAO ESP32S3 (Sense) carries 8 MB of octal PSRAM: on, as heap, with Wi-Fi/lwIP allowed to use it. A board
+# without it (another S3) still boots: the PSRAM is ignored when not found.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y

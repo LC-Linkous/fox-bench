@@ -1,0 +1,6 @@
+# The XIAO ESP32C5 carries 8 MB of PSRAM (60 KB free with the AP up without it: the dual-band driver is the big one):
+# on, as heap, with Wi-Fi/lwIP allowed to use it; ignored when a board has none.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y

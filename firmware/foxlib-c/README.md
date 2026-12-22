@@ -24,7 +24,7 @@ VERSION      firmware version (the banner's foxlib=c-<version>)
 | target | hardware | status |
 |---|---|---|
 | `picofox-foxlibc` | AI6YM PicoFox rev 2/3 (`hardware/picofox.json`, `docs/picofox.md`) | stable: on the air on a rev 3 board since October 2026 (keying, 8 kHz FM, live reload, console bench, firmware swap both ways); attenuator dB/step not yet metered |
-| `esp32c3-foxlibc` | Seeed XIAO ESP32-C3 (`hardware/seeed_xiao_esp32c3.json`) | experimental: `wifi-beacon` on the air 2026-12-22 (0.1.18, deployed from the page, SSID and the configured MAC seen); `wifi-probe` built in 0.1.19, first sniffer session pending; `ble-beacon`, `puzzle-beacon` and the checkpoint portal are accepted and reported `not in this firmware` |
+| `esp32c3-foxlibc` | Seeed XIAO ESP32-C3 (`hardware/seeed_xiao_esp32c3.json`) | experimental: `wifi-beacon` on the air 2026-12-22 (0.1.18, deployed from the page, SSID and the configured MAC seen); `wifi-probe` (0.1.19) and `ble-beacon` (0.1.21) built, first sessions pending — the C3's free heap with BLE up is the number step 3 of the plan waits for; the checkpoint portal and the contest sections are accepted and reported `partial` |
 | `esp32c6-foxlibc`, `esp32s3-foxlibc` | Seeed XIAO ESP32C6 / S3 | experimental: the same source built per chip by CI (`idf.py set-target`); `wifi-beacon` on the air on both 2026-12-22 (0.1.18); their user LED is driven |
 | `esp32c5-foxlibc` | Seeed XIAO ESP32C5 | experimental: built on ESP-IDF 5.5 (the production v1.0 silicon; a 5.4 image loops at boot on it); `wifi-beacon` on the air 2026-12-22; 5 GHz heard in its scan |
 
@@ -136,9 +136,18 @@ One application, four images: `esp32/` is built once per chip by CI's
   configured MAC that runs a directed active scan for the fox's own name
   every 2 s while awake — the driver sends the probe requests carrying that
   SSID on every channel, nothing is joined, and a sniffer sees name and MAC,
-  as from `netradio.py`'s failing `connect()`. `ble` is parsed and reported
-  `not in this firmware yet`; the order of the rest is
-  `docs/foxlib-c-esp32-plan.md`.
+  as from `netradio.py`'s failing `connect()`. `ble` (0.1.21, `esp32/main/ble.c`
+  on NimBLE) sends the same advertisement `BleBeacon` does — one
+  manufacturer-data structure in the iBeacon layout (UUID, major, minor,
+  signal power), the complete local name in the scan response,
+  non-connectable, at the configured interval and power — from a static
+  random address that is the configured MAC with its two top bits set; a
+  BLE fox never starts the Wi-Fi driver, and its `scan` is a 3 s passive
+  BLE scan (`-dBm name address`). The contest sections (`payload`,
+  `stealth`, `sense`, `checkpoint`) are still reported `partial`: a
+  `puzzle-beacon` boots as a plain beacon. The order of the rest is
+  `docs/foxlib-c-esp32-plan.md`. Per-target `sdkconfig.defaults.<chip>`:
+  the C3's Wi-Fi buffers trimmed, the S3's and C5's PSRAM on as heap.
 - **Console** (`esp32/main/console.c`): `help status key <s> scan health
   clock files put get rm reload stop uid version reboot`; `clock
   YYYY-MM-DDTHH:MM:SS` sets the board clock (the page's wall time, as the

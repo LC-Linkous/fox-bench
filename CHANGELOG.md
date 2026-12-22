@@ -14,6 +14,26 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### Page 0.18.44 + foxlib-c 0.1.21 — BLE on the C foxes
+
+- The third kind: `ble` on NimBLE (`esp32/main/ble.c`). The advertisement is
+  byte for byte what `netradio.py`'s `BleBeacon` sends — one
+  manufacturer-data structure in the iBeacon layout, the complete local
+  name in the scan response, non-connectable, the configured interval and
+  power — from a static random address that is the configured MAC with its
+  two top bits set (the banner's `mac=` shows that address). A BLE fox
+  never starts the Wi-Fi driver, so its RAM stays free; `scan` on it is a
+  3 s passive BLE scan. `ble-beacon` runs; a `puzzle-beacon` boots as a
+  plain beacon until the payload section lands.
+- `sdkconfig`: NimBLE as broadcaster/observer/peripheral, no central, no
+  pairing; per target, `sdkconfig.defaults.esp32c3` trims the Wi-Fi
+  driver's buffers to what a one-client AP needs, `.esp32s3` and `.esp32c5`
+  turn the boards' 8 MB PSRAM on as heap (ignored on a board without it).
+- The Wi-Fi driver's per-wake `W wifi:` lines (rate tables, AGC, the
+  11ax note on the C6/C5) are no longer printed: its log level is errors.
+- The page's fake console and `pty_board.py` treat all three kinds as
+  built.
+
 ### Page 0.18.43 + foxlib-c 0.1.20 — the board clock on the C foxes
 
 - The ESP32 console gains `clock [YYYY-MM-DDTHH:MM:SS]`: the page sends

@@ -1,0 +1,23 @@
+#pragma once
+#include <stdint.h>
+#define BLE_HS_FOREVER 0x7fffffff
+#define BLE_OWN_ADDR_RANDOM 1
+#define BLE_GAP_CONN_MODE_NON 0
+#define BLE_GAP_DISC_MODE_GEN 2
+#define BLE_GAP_EVENT_DISC 7
+#define BLE_GAP_EVENT_DISC_COMPLETE 8
+typedef struct { uint8_t type; uint8_t val[6]; } ble_addr_t;
+struct ble_gap_adv_params { uint8_t conn_mode, disc_mode; uint16_t itvl_min, itvl_max, channel_map; uint8_t filter_policy, high_duty_cycle; };
+struct ble_gap_disc_params { uint16_t itvl, window; uint8_t filter_policy, limited, passive, filter_duplicates; };
+struct ble_gap_disc_desc { uint8_t event_type, length_data; ble_addr_t addr; int8_t rssi; const uint8_t *data; };
+struct ble_gap_event { uint8_t type; union { struct ble_gap_disc_desc disc; }; };
+struct ble_hs_adv_fields { const uint8_t *name; uint8_t name_len; unsigned name_is_complete : 1; };
+struct ble_hs_cfg_s { void (*sync_cb)(void); void (*reset_cb)(int); };
+extern struct ble_hs_cfg_s ble_hs_cfg;
+typedef int ble_gap_event_fn(struct ble_gap_event *, void *);
+int ble_hs_id_set_rnd(const uint8_t *); int ble_hs_id_gen_rnd(int, ble_addr_t *);
+int ble_gap_adv_set_data(const uint8_t *, int); int ble_gap_adv_rsp_set_data(const uint8_t *, int);
+int ble_gap_adv_start(uint8_t, const ble_addr_t *, int32_t, const struct ble_gap_adv_params *, ble_gap_event_fn *, void *);
+int ble_gap_adv_stop(void);
+int ble_gap_disc(uint8_t, int32_t, const struct ble_gap_disc_params *, ble_gap_event_fn *, void *); int ble_gap_disc_cancel(void);
+int ble_hs_adv_parse_fields(struct ble_hs_adv_fields *, const uint8_t *, uint8_t);
