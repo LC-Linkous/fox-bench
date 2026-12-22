@@ -26,7 +26,7 @@ VERSION      firmware version (the banner's foxlib=c-<version>)
 | `picofox-foxlibc` | AI6YM PicoFox rev 2/3 (`hardware/picofox.json`, `docs/picofox.md`) | stable: on the air on a rev 3 board since October 2026 (keying, 8 kHz FM, live reload, console bench, firmware swap both ways); attenuator dB/step not yet metered |
 | `esp32c3-foxlibc` | Seeed XIAO ESP32-C3 (`hardware/seeed_xiao_esp32c3.json`) | experimental: `wifi-beacon` on the air 2026-12-22 (0.1.18, deployed from the page, SSID and the configured MAC seen); `wifi-probe` built in 0.1.19, first sniffer session pending; `ble-beacon`, `puzzle-beacon` and the checkpoint portal are accepted and reported `not in this firmware` |
 | `esp32c6-foxlibc`, `esp32s3-foxlibc` | Seeed XIAO ESP32C6 / S3 | experimental: the same source built per chip by CI (`idf.py set-target`); `wifi-beacon` on the air on both 2026-12-22 (0.1.18); their user LED is driven |
-| `esp32c5-foxlibc` | Seeed XIAO ESP32C5 | experimental: built on ESP-IDF 5.5 (the production v1.0 silicon; a 5.4 image loops at boot on it); adds 5 GHz; not yet run |
+| `esp32c5-foxlibc` | Seeed XIAO ESP32C5 | experimental: built on ESP-IDF 5.5 (the production v1.0 silicon; a 5.4 image loops at boot on it); `wifi-beacon` on the air 2026-12-22; 5 GHz heard in its scan |
 
 One application, four images: `esp32/` is built once per chip by CI's
 `esp32` matrix, and `BOARD_ID` in the banner is `<idf target>-foxlibc`.

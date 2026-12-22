@@ -22,7 +22,7 @@ Dated 2026-12-22 (page 0.18.41, foxlib 1.11.4, foxlib-c 0.1.18).
 | AI6YM PicoFox rev 2/3 | RP2040 + SI5351 | FM 2 m | `picofox-vendor` (drive), `picofox-foxlibc` (foxlib-c) | stable — both firmwares on the air on a rev 3 (2026-10) |
 | Seeed XIAO ESP32-C3 (bare) | ESP32-C3 | Wi-Fi 2.4, BLE | `esp32c3` (foxlib, **BLE only**), `esp32c3-foxlibc` (foxlib-c) | foxlib stable for BLE — the CircuitPython core hard-faults with a Wi-Fi AP running (`boards/esp32c3.json`); foxlib-c experimental — `wifi-beacon` on the air (2026-12) |
 | Seeed XIAO ESP32C6 | ESP32-C6 | Wi-Fi 2.4, BLE, 802.15.4 (unused) | `esp32c6` (foxlib), `esp32c6-foxlibc` (foxlib-c) | foxlib stable — all five network templates (2026-11); foxlib-c experimental — `wifi-beacon` on the air (2026-12) |
-| Seeed XIAO ESP32C5 | ESP32-C5 | Wi-Fi 2.4 **and 5 GHz**, BLE, 802.15.4 (unused) | `esp32c5` (foxlib), `esp32c5-foxlibc` (foxlib-c) | foxlib stable — all five (2026-11); 5 GHz receive seen, a 5 GHz AP waits for a CircuitPython newer than 10.3.2; foxlib-c experimental — image builds on ESP-IDF 5.5, not yet run |
+| Seeed XIAO ESP32C5 | ESP32-C5 | Wi-Fi 2.4 **and 5 GHz**, BLE, 802.15.4 (unused) | `esp32c5` (foxlib), `esp32c5-foxlibc` (foxlib-c) | foxlib stable — all five (2026-11); 5 GHz receive seen, a 5 GHz AP waits for a CircuitPython newer than 10.3.2; foxlib-c experimental — `wifi-beacon` on the air on the ESP-IDF 5.5 image (2026-12-22) |
 | Seeed XIAO ESP32S3 (Sense) | ESP32-S3 | Wi-Fi 2.4, BLE | `esp32s3` (foxlib), `esp32s3-foxlibc` (foxlib-c) | foxlib stable — all five (2026-11); foxlib-c experimental — `wifi-beacon` on the air (2026-12) |
 | Waveshare ESP32-S3-Nano | ESP32-S3 | Wi-Fi 2.4, BLE | `esp32s3` (variant) | described from the Arduino Nano ESP32 build; nothing run |
 | Seeed XIAO nRF52840 / Sense | nRF52840 | BLE | `nrf52840` (foxlib) | stable — the two BLE templates (2026-11) |
@@ -65,7 +65,7 @@ The PicoFox rows under fox-bench firmware other than `morse-songs` and
 
 | template | radio | what it does | C3 bare, CircuitPython (`esp32c3`) | C6 (`esp32c6`) | C5 (`esp32c5`) | S3 (`esp32s3`) | nRF52840 (`nrf52840`) | C3 / C6 / S3, fox-bench firmware (`*-foxlibc`) | C5, fox-bench firmware (`esp32c5-foxlibc`) |
 |---|---|---|---|---|---|---|---|---|---|
-| `wifi-beacon` | Wi-Fi 2.4 (5 GHz on the C5) | an access point with the callsign or a chosen name as the SSID, a chosen MAC | — (BLE only) | **yes** | **yes** | **yes** | — | **yes** | yes, not yet run |
+| `wifi-beacon` | Wi-Fi 2.4 (5 GHz on the C5) | an access point with the callsign or a chosen name as the SSID, a chosen MAC | — (BLE only) | **yes** | **yes** | **yes** | — | **yes** | **yes** |
 | `wifi-probe` | Wi-Fi 2.4 | a station probing for chosen SSIDs, so a sniffer sees the name and MAC | — | **yes** | **yes** | **yes** | — | *(silent)* | *(silent)* |
 | `ble-beacon` | BLE | an advertiser with the callsign or a chosen name as the device name | **yes** | **yes** | **yes** | **yes** | **yes** | *(silent)* | *(silent)* |
 | `puzzle-beacon` | BLE | `ble-beacon` with the payload section on: rotating names, iBeacon codes, Eddystone frames | **yes** | **yes** | **yes** | **yes** | **yes** | *(silent)* | *(silent)* |
@@ -130,10 +130,10 @@ table and the 2026-12-22 sessions:
 | | C3 | C6 | C5 | S3 |
 |---|---|---|---|---|
 | image | `foxbench-esp32c3.bin`, IDF 5.4.2 | `foxbench-esp32c6.bin`, IDF 5.4.2 | `foxbench-esp32c5.bin`, **IDF 5.5** (production silicon) | `foxbench-esp32s3.bin`, IDF 5.4.2 |
-| `wifi-beacon` | **on the air** | **on the air** | not yet run | **on the air** |
+| `wifi-beacon` | **on the air** | **on the air** | **on the air** (IDF 5.5) | **on the air** |
 | `wifi-probe`, `ble-beacon`, `puzzle-beacon`, `checkpoint` portal | accepted, silent | accepted, silent | accepted, silent | accepted, silent |
 | contest features | accepted, reported `partial(...)` | same | same | same |
-| free heap with the fox running | ~71 KB | ~175 KB | — | ~133 KB |
+| free heap with the fox running | ~71 KB | ~175 KB | ~60 KB (PSRAM off) | ~133 KB |
 | console | USB-Serial-JTAG: `fox.json` over `put`, banner, `health`, `scan`, `key`, `reload`; deep sleep takes the console away (not offered yet) | same | same | same |
 
 The order of what comes next is in `firmware/foxlib-c/README.md`:

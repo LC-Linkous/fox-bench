@@ -25,6 +25,12 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
   A `scan` from a fox that is down now runs in station mode alone, so it no
   longer puts the driver's default AP on the air for a moment. The page's
   fake console and `pty_board.py` know the kind is built.
+- The XIAO ESP32C5 ran `wifi-beacon` on the ESP-IDF 5.5 image (the 5.4.2
+  one looped at boot on the production v1.0 silicon): deployed from the
+  page, diagnostics 8/8, 5 GHz heard in its scan; a row in the hardware log
+  and the fourth `-foxlibc` target in `wifi-beacon`'s `boards_tested`. Only
+  60 KB free with the AP up — the C5's PSRAM is still off, which the plan's
+  step 3 turns on.
 - `docs/foxlib-c-esp32-plan.md`: the build plan for the rest of the network
   foxes in C — what is offered and not implemented, the port item by item,
   which boards take what (the C3 runs a subset by design), the clock and

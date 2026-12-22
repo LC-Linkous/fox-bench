@@ -80,9 +80,9 @@ of a guess.
 
 | | C3 | C6 | C5 | S3 |
 |---|---|---|---|---|
-| RAM free, Wi-Fi AP up, 0.1.18 | **71 KB** | 175 KB | — (first run pending) | 133 KB |
-| unused headroom | the trims above | — | 8 MB PSRAM (`CONFIG_SPIRAM`, off today) | 8 MB PSRAM (off today) |
-| `wifi-beacon` | on the air | on the air | IDF 5.5 image, pending | on the air |
+| RAM free, Wi-Fi AP up, 0.1.18 | **71 KB** | 175 KB | **60 KB** (PSRAM off; the dual-band driver is the bigger one) | 133 KB |
+| unused headroom | the trims above | — | 8 MB PSRAM (`CONFIG_SPIRAM`, off today — **on before BLE**, step 3) | 8 MB PSRAM (off today) |
+| `wifi-beacon` | on the air | on the air | on the air (IDF 5.5 image, 2026-12-22) | on the air |
 | `wifi-probe` | yes | yes | yes | yes |
 | BLE (NimBLE) | **tight**: one radio time-sliced between Wi-Fi and BLE, 40–80 KB — BLE-only kinds expected to fit, Wi-Fi + BLE at once (mode rotation, split clue) is the measurement | yes (BLE 5.3) | yes | yes |
 | honeypot probe logging | yes (promiscuous mode) | yes | yes | yes |
@@ -185,6 +185,6 @@ lists them as experimental with their rows.
 | P1 | The C3's free heap with NimBLE up: BLE-only, and AP + BLE | step 3's banner |
 | P2 | Does the IDF's directed scan send one probe per SSID per channel, or burst? (affects how many the sniffer should count) | step 1, the sniffer's count against `hw_smoke.py`'s expectation |
 | P3 | RC drift on a real deep-sleep cycle, bench vs cold | step 8: a fox put to sleep for an hour with the clock set, banner on wake against the laptop |
-| P4 | 5 GHz AP on the C5: which channels the IDF allows as AP under the board's country setting | step 1's C5 session (`wifi-beacon` with `net.channel: 36`) |
+| P4 | 5 GHz AP on the C5: which channels the IDF allows as AP under the board's country setting (receive is confirmed: ch153 heard on 2026-12-22) | a `wifi-beacon` deploy with `net.channel: 36` |
 | P5 | Whether the portal's `esp_http_server` fits beside NimBLE on the C3 | step 7 on the C3 |
 | P6 | Promiscuous-mode probe logging while the AP is up: any effect on the AP's own clients | step 6 |
