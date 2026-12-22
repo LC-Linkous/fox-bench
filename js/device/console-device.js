@@ -199,9 +199,9 @@ export class FakeConsoleLink extends Link {
       case 'key': { const s = parseFloat(a[0] || '2'); if (!(s > 0 && s <= 60)) { reply('err: 0 < s <= 60'); break; } this.keyed = true;
         if (this.boardId.startsWith('esp32')) {   // a network fox answers like foxlib's key_for: kind, name, the address the radio came up with, the time
           let cfg = {}; try { cfg = JSON.parse(dec.decode(this.files.get('fox.json') || this.files.get('defaults.json') || new Uint8Array())); } catch { /* defaults */ }
-          const kind = cfg.net?.kind || 'wifi-ap'; if (kind !== 'wifi-ap') { reply('err: this kind is not in this firmware yet'); this.keyed = false; break; }
-          reply(`wifi-ap up: ${cfg.id?.callmessage || this.callsign} (${(cfg.net?.mac || 'F2:B0:00:00:00:01').toUpperCase()}) for ${s.toFixed(0)} s`);
-          this._emit(`ok wifi-ap ${cfg.id?.callmessage || this.callsign} (${(cfg.net?.mac || 'F2:B0:00:00:00:01').toUpperCase()}) for ${s.toFixed(1)} s\r\n`, s * 1000 + this.latency); this._timers.push(setTimeout(() => { this.keyed = false; }, s * 1000)); break;
+          const kind = cfg.net?.kind || 'wifi-ap'; if (kind !== 'wifi-ap' && kind !== 'wifi-probe') { reply('err: this kind is not in this firmware yet'); this.keyed = false; break; }   // the C firmware's Wi-Fi kinds (0.1.19)
+          reply(`${kind} up: ${cfg.id?.callmessage || this.callsign} (${(cfg.net?.mac || 'F2:B0:00:00:00:01').toUpperCase()}) for ${s.toFixed(0)} s`);
+          this._emit(`ok ${kind} ${cfg.id?.callmessage || this.callsign} (${(cfg.net?.mac || 'F2:B0:00:00:00:01').toUpperCase()}) for ${s.toFixed(1)} s\r\n`, s * 1000 + this.latency); this._timers.push(setTimeout(() => { this.keyed = false; }, s * 1000)); break;
         }
         reply(`keyed ${s.toFixed(1)} s`); this._emit('ok\r\n', s * 1000 + this.latency); this._timers.push(setTimeout(() => { this.keyed = false; }, s * 1000)); break; }
       case 'tone': { const hz = parseFloat(a[0] || '0'), s = parseFloat(a[1] || '2'); if (!(hz >= 50 && hz <= 4000 && s > 0 && s <= 60)) { reply('err: tone <50-4000 hz> <s<=60>'); break; } reply(`tone ${hz.toFixed(0)} Hz ${s.toFixed(1)} s`); this._emit('ok\r\n', s * 1000 + this.latency); break; }

@@ -24,7 +24,7 @@ VERSION      firmware version (the banner's foxlib=c-<version>)
 | target | hardware | status |
 |---|---|---|
 | `picofox-foxlibc` | AI6YM PicoFox rev 2/3 (`hardware/picofox.json`, `docs/picofox.md`) | stable: on the air on a rev 3 board since October 2026 (keying, 8 kHz FM, live reload, console bench, firmware swap both ways); attenuator dB/step not yet metered |
-| `esp32c3-foxlibc` | Seeed XIAO ESP32-C3 (`hardware/seeed_xiao_esp32c3.json`) | experimental: `wifi-beacon` on the air 2026-12-22 (0.1.18, deployed from the page, SSID and the configured MAC seen); `wifi-probe`, `ble-beacon`, `puzzle-beacon` and the checkpoint portal are accepted and reported `not in this firmware` |
+| `esp32c3-foxlibc` | Seeed XIAO ESP32-C3 (`hardware/seeed_xiao_esp32c3.json`) | experimental: `wifi-beacon` on the air 2026-12-22 (0.1.18, deployed from the page, SSID and the configured MAC seen); `wifi-probe` built in 0.1.19, first sniffer session pending; `ble-beacon`, `puzzle-beacon` and the checkpoint portal are accepted and reported `not in this firmware` |
 | `esp32c6-foxlibc`, `esp32s3-foxlibc` | Seeed XIAO ESP32C6 / S3 | experimental: the same source built per chip by CI (`idf.py set-target`); `wifi-beacon` on the air on both 2026-12-22 (0.1.18); their user LED is driven |
 | `esp32c5-foxlibc` | Seeed XIAO ESP32C5 | experimental: built on ESP-IDF 5.5 (the production v1.0 silicon; a 5.4 image loops at boot on it); adds 5 GHz; not yet run |
 
@@ -128,9 +128,17 @@ One application, four images: `esp32/` is built once per chip by CI's
   `not in this firmware` and the fox runs without it; deep sleep is refused
   when the checkpoint portal is on.
 - **Behaviour**: the duty cycle (`schedule.wake_s` / `sleep_s`) with the
-  radio up and down (`esp_wifi` AP+STA mode so a `scan` works while the
-  beacon is up); `sleep: "deep"` deep-sleeps between wakes (the console
+  radio up and down; `sleep: "deep"` deep-sleeps between wakes (the console
   goes away with it — the page's Listen only waits for it to come back).
+- **Radios** (`esp32/main/netfox.c`): `wifi-ap` is a soft AP with the
+  configured name, MAC, channel and power (AP+STA mode, so a `scan` works
+  while the beacon is up); `wifi-probe` (0.1.19) is a station with the
+  configured MAC that runs a directed active scan for the fox's own name
+  every 2 s while awake — the driver sends the probe requests carrying that
+  SSID on every channel, nothing is joined, and a sniffer sees name and MAC,
+  as from `netradio.py`'s failing `connect()`. `ble` is parsed and reported
+  `not in this firmware yet`; the order of the rest is
+  `docs/foxlib-c-esp32-plan.md`.
 - **Console** (`esp32/main/console.c`): `help status key <s> scan health
   files put get rm reload stop uid version reboot`; `health` answers the
   JSON the Bench tab's health card and `hw_smoke` read; `scan` answers

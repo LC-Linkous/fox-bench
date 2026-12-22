@@ -14,6 +14,23 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### Page 0.18.42 + foxlib-c 0.1.19 — `wifi-probe` in C; the ESP32 build plan
+
+- The C firmware's second network kind: `wifi-probe` is a station with the
+  configured MAC that runs a directed active scan for the fox's own name
+  every 2 s while awake (`netfox.c`); the ESP-IDF sends the probe requests
+  on every channel and nothing is joined, which is what `netradio.py`'s
+  failing `connect()` did. The banner says `wifi-probe up: <name> (<mac>)`
+  and, at the end of a wake, how many rounds went out; `key` works for it.
+  A `scan` from a fox that is down now runs in station mode alone, so it no
+  longer puts the driver's default AP on the air for a moment. The page's
+  fake console and `pty_board.py` know the kind is built.
+- `docs/foxlib-c-esp32-plan.md`: the build plan for the rest of the network
+  foxes in C — what is offered and not implemented, the port item by item,
+  which boards take what (the C3 runs a subset by design), the clock and
+  drift figures and the deep-sleep decisions, the order of the steps and
+  how each is benched, when the targets go stable.
+
 ### Page 0.18.41 — the first full C-firmware pass; the C5 moves to IDF 5.5
 
 - The XIAO ESP32-C3, C6 and S3 ran `wifi-beacon` end to end on 0.1.18:

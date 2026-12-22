@@ -155,8 +155,9 @@ class ConsoleBoard:
         lines = "FOX template=%s/1.0.1 foxlib=c-0.1.14 board=%s uid=0123456789abcdef cfg=%s radio=ok id=%s freq=none net=%s name=\"%s\" mac=F2:B0:00:00:00:01 clock=unset mem=180000\n" % (
             cfg.get("template", "?"), self.board, st, "set" if call and "N0CALL" not in call else "unset", kind, call)
         for k in unbuilt: lines += "  cfg: %s -> default (not in this firmware)\n" % k
-        if kind != "wifi-ap": lines += "  note: %s is not in this firmware yet: the fox stays silent\n" % kind
-        return lines + "cycle 0\n" + ("wifi-ap up: %s (F2:B0:00:00:00:01) for 15 s\n" % call if kind == "wifi-ap" else "")
+        built = kind in ("wifi-ap", "wifi-probe")      # the C firmware's Wi-Fi kinds (0.1.19); ble waits for its turn
+        if not built: lines += "  note: %s is not in this firmware yet: the fox stays silent\n" % kind
+        return lines + "cycle 0\n" + ("%s up: %s (F2:B0:00:00:00:01) for 15 s\n" % (kind, call) if built else "")
     def live(self, text):
         import base64, json
         cmd, _, arg = text.partition(" ")

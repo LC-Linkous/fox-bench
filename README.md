@@ -76,6 +76,7 @@ What has been on a bench (`docs/hardware-log.md` has the rows; `python3 tools/be
 | `docs/bench-runbook.md` | the one page for the bench: the queue as commands, what each should print, the network-fox tick-list, a new board's first session, how recordings and diagnostics reports become rows and CI tests |
 | `docs/picofox.md` | the PicoFox: its hardware from the schematic (what foxlib-c is written against) and what its vendor firmware reads and does |
 | `docs/network-fox-payloads-plan.md` | plan for contest payloads on the network foxes: puzzles, checkpoint portal, sensing, stealth |
+| `docs/foxlib-c-esp32-plan.md` | plan for the rest of the network foxes in C on the ESP32s: the port step by step, which board takes what, time and sleep, when the targets go stable |
 
 ## Running locally
 

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * netfox.c -- see netfox.h. Milestone 1: the wifi-ap kind (wifi-beacon, and the checkpoint's radio side without its
- * portal). wifi-probe and ble are loaded and reported (radio=unsupported) and stay silent until their turn. */
+ * netfox.c -- see netfox.h. The Wi-Fi kinds: wifi-ap (wifi-beacon, and the checkpoint's radio side without its portal)
+ * and wifi-probe (a station with the configured MAC that keeps looking for the fox's own name: the probe requests are
+ * what a sniffer sees, as on the CircuitPython foxes). ble is loaded and reported and stays silent until its turn. */
 #include "netfox.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,9 @@ static char template_version[16] = "?";
 static uint32_t reload_at, phase_until, bench_until, resume_at;
 static int cycle_n;
 static float bench_len_s;
+static uint32_t probe_next;      /* wifi-probe: when the next round of probe requests goes out */
+static int probe_rounds;
+#define PROBE_ROUND_MS 2000      /* netradio.py's keep(seconds=2): one failing join attempt after another */
 static enum { HOLD, WAKE, SLEEP, BENCH } state = HOLD;
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -49,36 +53,60 @@ static void template_version_lookup(const char *id) {
     strcpy(template_version, "?");
 }
 
-/* ---- the radio (wifi-ap) */
+/* ---- the radio (wifi-ap, wifi-probe) */
+static bool kind_built(net_kind_t k) { return k == NET_WIFI_AP || k == NET_WIFI_PROBE; }
+static wifi_interface_t iface(void) { return have_cfg && CFG.net.kind == NET_WIFI_PROBE ? WIFI_IF_STA : WIFI_IF_AP; }
 static bool wifi_init_once(void) {
     if (wifi_inited) return true;
     esp_netif_init(); esp_event_loop_create_default(); esp_netif_create_default_wifi_ap(); esp_netif_create_default_wifi_sta();
     wifi_init_config_t ic = WIFI_INIT_CONFIG_DEFAULT();
     if (esp_wifi_init(&ic) != ESP_OK) return false;
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
-    esp_wifi_set_mode(WIFI_MODE_APSTA);     /* AP for the fox, STA idle so `scan` works at any time */
+    esp_wifi_set_mode(WIFI_MODE_STA);       /* the mode is chosen per kind at radio_up(); STA alone is what `scan` needs */
     wifi_inited = true; return true;
+}
+static void mac_text(char *out, int n, const uint8_t mac[6]) { snprintf(out, (size_t)n, "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]); }
+/* One round of probe requests: a directed active scan for the fox's own name over every channel. The driver sends a
+ * probe request carrying that SSID from the station's MAC on each channel and stops; nothing answers, nothing is
+ * joined, and the next round starts PROBE_ROUND_MS later while the fox is awake. Results are dropped unread. */
+static void probe_round(void) {
+    wifi_scan_config_t sc = { 0 };
+    sc.ssid = (uint8_t *)net_cfg_name_on_air(&CFG); sc.show_hidden = true; sc.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+    sc.scan_time.active.min = 0; sc.scan_time.active.max = 60;
+    esp_wifi_clear_ap_list();
+    if (esp_wifi_scan_start(&sc, false) == ESP_OK) probe_rounds++;     /* ESP_ERR_WIFI_STATE: the last round is still going; next poll */
+    probe_next = now_ms() + PROBE_ROUND_MS;
 }
 static void radio_up(void) {
     if (up) return;
-    if (CFG.net.kind != NET_WIFI_AP) return;
+    if (!kind_built(CFG.net.kind)) return;
     if (!wifi_init_once()) { radio_status = "failed"; return; }
-    wifi_config_t wc = { 0 };
     const char *name = net_cfg_name_on_air(&CFG);
-    strncpy((char *)wc.ap.ssid, name, sizeof wc.ap.ssid - 1); wc.ap.ssid_len = strlen((char *)wc.ap.ssid);
-    if (CFG.net.psk[0]) { strncpy((char *)wc.ap.password, CFG.net.psk, sizeof wc.ap.password - 1); wc.ap.authmode = WIFI_AUTH_WPA2_PSK; } else wc.ap.authmode = WIFI_AUTH_OPEN;
-    wc.ap.channel = (uint8_t)CFG.net.channel; wc.ap.max_connection = (uint8_t)CFG.net.max_clients; wc.ap.ssid_hidden = CFG.net.hidden ? 1 : 0;
-    uint8_t mac[6];
-    if (net_parse_mac(CFG.net.mac, mac)) { esp_wifi_stop(); if (esp_wifi_set_mac(WIFI_IF_AP, mac) != ESP_OK) con_printf("  note: the chip refused MAC %s, on the air with its own\r\n", CFG.net.mac); }
-    if (esp_wifi_set_config(WIFI_IF_AP, &wc) != ESP_OK || esp_wifi_start() != ESP_OK) { radio_status = "failed"; return; }
+    uint8_t mac[6]; bool want_mac = net_parse_mac(CFG.net.mac, mac);
+    esp_wifi_stop();
+    esp_wifi_set_mode(CFG.net.kind == NET_WIFI_AP ? WIFI_MODE_APSTA : WIFI_MODE_STA);   /* APSTA: the AP, with STA idle so `scan` works; STA: no AP comes up beside a probing station */
+    if (want_mac && esp_wifi_set_mac(iface(), mac) != ESP_OK) con_printf("  note: the chip refused MAC %s, on the air with its own\r\n", CFG.net.mac);
+    if (CFG.net.kind == NET_WIFI_AP) {
+        wifi_config_t wc = { 0 };
+        strncpy((char *)wc.ap.ssid, name, sizeof wc.ap.ssid - 1); wc.ap.ssid_len = strlen((char *)wc.ap.ssid);
+        if (CFG.net.psk[0]) { strncpy((char *)wc.ap.password, CFG.net.psk, sizeof wc.ap.password - 1); wc.ap.authmode = WIFI_AUTH_WPA2_PSK; } else wc.ap.authmode = WIFI_AUTH_OPEN;
+        wc.ap.channel = (uint8_t)CFG.net.channel; wc.ap.max_connection = (uint8_t)CFG.net.max_clients; wc.ap.ssid_hidden = CFG.net.hidden ? 1 : 0;
+        if (esp_wifi_set_config(WIFI_IF_AP, &wc) != ESP_OK) { radio_status = "failed"; return; }
+    }
+    if (esp_wifi_start() != ESP_OK) { radio_status = "failed"; return; }
     int8_t q = (int8_t)(CFG.net.tx_power_dbm * 4); if (q < 8) q = 8; if (q > 84) q = 84;
     esp_wifi_set_max_tx_power(q);
     up = true; radio_status = "ok"; led_set(CFG.led.enabled);
-    char m[18]; esp_wifi_get_mac(WIFI_IF_AP, mac); snprintf(m, sizeof m, "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    con_printf("wifi-ap up: %s (%s) for %d s\r\n", name, m, (int)((phase_until - now_ms()) / 1000));
+    char m[18]; esp_wifi_get_mac(iface(), mac); mac_text(m, sizeof m, mac);
+    con_printf("%s up: %s (%s) for %d s\r\n", net_kind_name(CFG.net.kind), name, m, (int)((phase_until - now_ms()) / 1000));
+    if (CFG.net.kind == NET_WIFI_PROBE) { probe_rounds = 0; probe_round(); }
 }
-static void radio_down(void) { if (!up) return; esp_wifi_stop(); up = false; led_set(false); }
-static void mac_on_air(char *out, int n) { uint8_t mac[6] = { 0 }; if (wifi_inited) esp_wifi_get_mac(WIFI_IF_AP, mac); snprintf(out, (size_t)n, "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]); }
+static void radio_down(void) {
+    if (!up) return;
+    if (CFG.net.kind == NET_WIFI_PROBE) { esp_wifi_scan_stop(); if (probe_rounds) con_printf("wifi-probe: %d round(s) of probe requests\r\n", probe_rounds); }
+    esp_wifi_stop(); up = false; led_set(false);
+}
+static void mac_on_air(char *out, int n) { uint8_t mac[6] = { 0 }; if (wifi_inited) esp_wifi_get_mac(iface(), mac); mac_text(out, n, mac); }
 
 /* ---- configuration */
 static bool load(void) {
@@ -121,13 +149,13 @@ void netfox_print_banner(void) {
     for (int i = 0; i < REP.n_items; i++) con_printf("  cfg: %s -> default (%s)\r\n", REP.items[i].key, REP.items[i].reason);
     if (REP.fatal[0]) con_printf("** fatal: %s -- staying silent **\r\n", REP.fatal);
     else if (!id_ok) con_puts("** callsign not set: staying silent **\r\n");
-    if (have_cfg && CFG.net.kind != NET_WIFI_AP) con_printf("  note: %s is not in this firmware yet: the fox stays silent\r\n", net_kind_name(CFG.net.kind));
+    if (have_cfg && !kind_built(CFG.net.kind)) con_printf("  note: %s is not in this firmware yet: the fox stays silent\r\n", net_kind_name(CFG.net.kind));
 }
 
 static void start_cycle(void) {
     cycle_n = 0; state = HOLD;
     if (!have_cfg || REP.fatal[0]) { radio_status = "skipped"; return; }      /* nothing to run */
-    if (!id_ok || CFG.net.kind != NET_WIFI_AP) return;                         /* silent on purpose (no callsign; a kind not built yet): the banner's notes say so, the radio is fine */
+    if (!id_ok || !kind_built(CFG.net.kind)) return;                           /* silent on purpose (no callsign; a kind not built yet): the banner's notes say so, the radio is fine */
     state = WAKE; phase_until = now_ms() + (uint32_t)CFG.schedule.wake_s * 1000;
     con_printf("cycle %d\r\n", cycle_n); radio_up();
 }
@@ -149,6 +177,7 @@ void netfox_schedule_reload(uint32_t in_ms) { reload_at = now_ms() + in_ms; }
 void netfox_poll(void) {
     uint32_t t = now_ms();
     if (reload_at && (int32_t)(t - reload_at) >= 0 && !con_file_busy()) { reload_at = 0; netfox_reload("console"); return; }   /* a put holds the file buffer: next poll */
+    if (up && CFG.net.kind == NET_WIFI_PROBE && (int32_t)(t - probe_next) >= 0) probe_round();
     switch (state) {
     case WAKE:
         if ((int32_t)(t - phase_until) >= 0) {
@@ -178,7 +207,7 @@ void netfox_poll(void) {
 /* ---- bench */
 bool netfox_bench_key(uint32_t ms) {
     if (!have_cfg || REP.fatal[0]) return false;
-    if (CFG.net.kind != NET_WIFI_AP) { con_puts("err: this kind is not in this firmware yet\r\n"); return true; }
+    if (!kind_built(CFG.net.kind)) { con_puts("err: this kind is not in this firmware yet\r\n"); return true; }
     radio_down(); state = BENCH; bench_len_s = ms / 1000.0f; bench_until = now_ms() + ms; phase_until = bench_until;
     radio_up();
     if (!up) { state = HOLD; resume_at = now_ms() + 1000; con_puts("err: radio did not start\r\n"); return true; }
@@ -186,7 +215,8 @@ bool netfox_bench_key(uint32_t ms) {
 }
 bool netfox_bench_scan(void) {
     if (!wifi_init_once()) return false;
-    if (!up) esp_wifi_start();
+    if (!up) { esp_wifi_set_mode(WIFI_MODE_STA); esp_wifi_start(); }   /* STA alone: a scan from a fox that is down puts no AP on the air (radio_up() sets the mode again) */
+    else if (CFG.net.kind == NET_WIFI_PROBE) esp_wifi_scan_stop();      /* a probe round in flight would refuse a second scan */
     wifi_scan_config_t sc = { 0 };
     if (esp_wifi_scan_start(&sc, true) != ESP_OK) { if (!up) esp_wifi_stop(); return false; }
     uint16_t n = 12; wifi_ap_record_t recs[12];
