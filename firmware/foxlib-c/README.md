@@ -158,16 +158,18 @@ different binary: flash it for bench iterations, but the one to hand out
 is the site's. To build the same bytes locally, use the same xPack release
 and `PICO_SDK_PATH` at that commit.
 
-For the ESP32 boards, with ESP-IDF 5.4.2 exported:
+For the ESP32 boards, with ESP-IDF 5.4.2 exported (5.5.1 for the C5: the
+production v1.0 silicon on a shipping XIAO ESP32C5 is unknown to 5.4, whose
+image boots only on the preview chips):
 
 ```
 cd firmware/foxlib-c/esp32
-idf.py set-target esp32c3 build            # also esp32c6, esp32s3; the C5 needs `idf.py --preview set-target esp32c5` on IDF 5.4
+idf.py set-target esp32c3 build            # also esp32c6, esp32s3, esp32c5
 idf.py merge-bin -o foxbench-esp32c3.bin   # -> build/foxbench-esp32c3.bin (bootloader + partitions + app, for 0x0)
 idf.py -p /dev/ttyACM0 flash               # or the Board tab, with the site's .bin at 0x0
 ```
 
-CI's `esp32` job builds the same in the `espressif/idf:v5.4.2` container,
+CI's `esp32` job builds the same in the `espressif/idf` container of that version,
 `tools/build_info_esp.py` writes `foxbench-esp32c3.json` beside the merged
 image (`version`, `commit`, `idf`, `gcc`, `sha256`, `size`, `built`), and
 the `deploy` job places both at `firmware/foxlib-c/esp32/` on the site.

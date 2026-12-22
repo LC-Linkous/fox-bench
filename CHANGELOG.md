@@ -14,6 +14,23 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### Page 0.18.41 — the first full C-firmware pass; the C5 moves to IDF 5.5
+
+- The XIAO ESP32-C3, C6 and S3 ran `wifi-beacon` end to end on 0.1.18:
+  flashed from the Board tab, `fox.json` deployed over the console,
+  Bench → Run diagnostics 8/8, and the SSID (and the MAC set in
+  `fox.json`) seen in a laptop's Wi-Fi list. Rows in `docs/hardware-log.md`,
+  the three targets in `wifi-beacon`'s `boards_tested`.
+- The C5 built on ESP-IDF 5.4.2 looped at boot on a shipping XIAO
+  ESP32C5 (`Image requires chip rev <= v0.99, but chip is v1.0`): 5.4
+  knows only the preview silicon. CI's `esp32` matrix now carries an IDF
+  per target and builds the C5 in `espressif/idf:v5.5.1`, the first release
+  with the production chip, without `--preview`; the other three stay on
+  5.4.2, the version their on-air runs used.
+- The Board tab's firmware tag ("this site builds 0.1.18 — update from the
+  firmware card") no longer runs off the Connection card: badges wrap
+  inside the key/value grid.
+
 ### Page 0.18.40 — the C5's image is accepted
 
 - The C5's bootloader sits at `0x2000`, so its merged image begins with
