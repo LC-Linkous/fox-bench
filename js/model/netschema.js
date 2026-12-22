@@ -353,6 +353,8 @@ export function checks(cfg, board, { clockSet = false } = {}) {
     if (!clockSet) issues.push({level: 'err', key: 'stealth.shell_game',
       msg: 'the shell game follows the board clock: tick "Set the board clock" on the Deploy tab', fix: 'clock'});
     if (st.rotate_mac) issues.push({ level: 'err', key: 'stealth.shell_game', msg: 'the shell game sets the MAC; turn MAC rotation off' });
+    if (cfg.schedule.sleep === 'deep') issues.push({level: 'err', key: 'stealth.shell_game',
+      msg: 'the shell game needs the foxes to agree on the wake, and a clock carried through deep sleep drifts 0.1–1 % (a minute or two over a hunt): use "radio off" between wakes — the same silence, awake'});
     if (st.rotate_name || (pl?.enabled && pl.kind !== 'static')) issues.push({level: 'err', key: 'stealth.shell_game',
       msg: 'the shell game sets the name; turn name rotation / payload names off'});
     if (cfg.id.use_callsign_as_name) issues.push({level: 'warn', key: 'stealth.shell_game',
@@ -413,7 +415,7 @@ export function checks(cfg, board, { clockSet = false } = {}) {
   if (cfg.net.kind === 'wifi-ap' && WIFI5_CHANNELS.includes(cfg.net.channel)) issues.push({level: 'warn', key: 'net.channel',
     msg: '5 GHz: only a 5 GHz-capable phone sees it, and CircuitPython\'s 5 GHz AP support on this chip is unverified'});
   if (cfg.schedule.sleep === 'deep') issues.push({level: 'info', key: 'schedule.sleep',
-    msg: `deep sleep: the USB port disappears for ${cfg.schedule.sleep_s} s each cycle (Listen only reconnects when it returns); a power bank with auto-off will cut the fox off`});
+    msg: `deep sleep: the USB port disappears for ${cfg.schedule.sleep_s} s each cycle (Listen only reconnects when it returns); a power bank with auto-off will cut the fox off; the board clock runs on the chip's RC oscillator while asleep (0.1–1 % drift — a minute or two over a hunt; fine for a timed start, not for the shell game)`});
   // a network fox need not identify on the air (a Part 15 device): the placeholder blocks only when it would be the name
   if (!idOk(cfg) && cfg.id.use_callsign_as_name) issues.push({level: 'err', key: 'id.callmessage',
     msg: 'the callsign is the name on the air, but it is the N0CALL placeholder'});

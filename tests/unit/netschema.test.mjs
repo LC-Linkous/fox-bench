@@ -93,6 +93,12 @@ test('checks() with every phase G–E′ section on does not throw, and says wha
   const withClock = keys(true);
   assert.ok(!withClock.includes('checkpoint.stop_at'));
   assert.ok(withClock.includes('stealth.shell_game'));          // still: the shell game beside MAC rotation
+  // the shell game with deep sleep: the foxes must agree on the wake, and a clock through deep sleep drifts 0.1-1 %
+  const sg = validate({ schedule: { sleep: 'deep' }, stealth: { enabled: true, shell_game: { identities: ids, period_s: 1800, index: 0 } } }, defaults('wifi-beacon'), C3);
+  const deep = checks(sg.cfg, C3, { clockSet: true }).filter(i => i.level === 'err' && i.key === 'stealth.shell_game');
+  assert.ok(deep.some(i => /deep sleep/.test(i.msg)), deep.map(i => i.msg).join());
+  const off = validate({ schedule: { sleep: 'off' }, stealth: { enabled: true, shell_game: { identities: ids, period_s: 1800, index: 0 } } }, defaults('wifi-beacon'), C3);
+  assert.ok(!checks(off.cfg, C3, { clockSet: true }).some(i => i.level === 'err' && i.key === 'stealth.shell_game'));
   const bleOnly = validate({ stealth: { enabled: true, ble_only: true }, sense: { enabled: true, relay: { enabled: true, wait_for: 'X' } } }, defaults('ble-beacon'), C3);
   assert.ok(checks(bleOnly.cfg, C3, {}).some(i => i.level === 'err' && i.key === 'sense.relay.enabled'));
 });

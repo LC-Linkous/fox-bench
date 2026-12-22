@@ -34,7 +34,7 @@ the page's Run diagnostics or `tools/hw_smoke.py`, before the next starts.
 | `wifi-probe`, `ble-beacon`, `puzzle-beacon`, `checkpoint` | banner `note: … is not in this firmware yet`; `key` refuses | `esp32/main/netfox.c` |
 | `payload`, `checkpoint`, `sense`, `stealth` sections (every contest knob) | `cfg=partial(section)`; the fox runs plain | `core/netcfg.c` `validate_features` |
 | deep sleep (`schedule.sleep: "deep"`) | implemented (`esp_deep_sleep`), never run on a bench — the console vanishes while asleep | `netfox.c` |
-| a clock | none: every banner says `clock=unset`; nothing can set it | — |
+| a clock | built in 0.1.20: console `clock`, set by the page and `hw_smoke.py` at deploy, `clock=` in the banner (`(rc)` after a deep sleep) | `netfox.c`, `core/clock.c` |
 
 For reference, the holes on the CircuitPython side that the C port can
 close rather than copy: honeypot probe logging needs `wifi.Monitor` there
@@ -141,10 +141,9 @@ Two clocks, and the firmware says which one it is on.
   away for every sleep (the port re-enumerates on wake, ~1 s on Linux;
   the page's Listen reconnects, Deploy has to catch an awake window).
 
-These paragraphs go into `docs/bench-runbook.md` (a drift section next to
-the clock questions) and `CONFIG.md` (at `schedule.sleep` and
-`stealth.start`/`shell_game`) when step 2 lands; the Payload tab's existing
-deep-sleep info line gains the drift figure.
+These paragraphs are in `docs/bench-runbook.md` ("Time on the boards"),
+`CONFIG.md` (`schedule.sleep`, the shell game) and the Payload tab's
+deep-sleep info line since step 2 (page 0.18.43).
 
 ## 5. Order and size
 
@@ -154,8 +153,8 @@ for all four, a row from the page's Run diagnostics or `hw_smoke.py`,
 
 | step | what | bench evidence | size |
 |---|---|---|---|
-| **1** | `wifi-probe` on the four | `hw_smoke.py --sniffer` counts probe requests from the fox's MAC (runbook §3, the sniffer) on the C6; diagnostics on the others | S (one patch) |
-| **2** | the clock: console command, deploy sends it, banner states the source; page refuses shell game + deep sleep; drift text in the docs | banner `clock=set` after a page deploy and after `hw_smoke.py`; `clock=set(rc)` after a deep-sleep wake | S |
+| **1** | `wifi-probe` on the four — *built, 0.1.19* | `hw_smoke.py --sniffer` counts probe requests from the fox's MAC (runbook §3, the sniffer) on the C6; diagnostics on the others | S (one patch) |
+| **2** | the clock: console command, deploy sends it, banner states the source; page refuses shell game + deep sleep; drift text in the docs — *built, 0.1.20 / page 0.18.43* | banner `clock=<time>` after a page deploy and after `hw_smoke.py`; `clock=<time>(rc)` after a deep-sleep wake | S |
 | **3** | NimBLE `ble-beacon` — on the C6 first, then the same release on the C3 to read its heap; `scan` learns BLE; PSRAM on for the S3 and C5 while the `sdkconfig`s are open | a phone sees the name; `key` with the BLE MAC; the C3's `mem=` with Wi-Fi off and with the AP up | M |
 | **4** | `payload` in `core/` → `puzzle-beacon`; host test against `netpayload.py`'s frames | a phone's beacon scanner shows the iBeacon / Eddystone frames; name rotation in the banner | M |
 | **5** | `stealth` in `core/` (chooser, start, modes, shell game, `ble_only`); host test against the sheet's prediction | the sheet's per-wake plan matches the banner's `wifi-ap up: <name> (<mac>) ch<n>` lines over five wakes; the shell game across two boards | M–L |

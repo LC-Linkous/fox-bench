@@ -52,7 +52,12 @@ FUZZ_ITERS ?= 20000
 fuzz: $(BUILD)/json_fuzz
 	$(BUILD)/json_fuzz ../../templates/morse-songs/defaults/picofox-foxlibc.json 1 $(FUZZ_ITERS) ../../templates/*/defaults/picofox-foxlibc.json
 
-check: $(BUILD)/core_dump $(BUILD)/host_sim $(BUILD)/console_sim $(BUILD)/si5351_sim $(BUILD)/player_sim $(BUILD)/netcfg_dump fuzz
+$(BUILD)/clock_test: clock_test.c ../core/clock.c ../core/clock.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -I../core -o $@ clock_test.c ../core/clock.c
+
+check: $(BUILD)/core_dump $(BUILD)/host_sim $(BUILD)/console_sim $(BUILD)/si5351_sim $(BUILD)/player_sim $(BUILD)/netcfg_dump $(BUILD)/clock_test fuzz
+	$(BUILD)/clock_test
 	python3 parity.py --bin $(BUILD)/core_dump
 	python3 netcfg_parity.py --bin $(BUILD)/netcfg_dump
 	python3 sim.py --bin $(BUILD)/host_sim

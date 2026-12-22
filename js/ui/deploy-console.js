@@ -10,6 +10,7 @@ import { h, badge } from './dom.js';
 import { fleet, download } from '../model/profiles.js';
 import { onAir } from '../model/sheet.js';
 import { makeZip } from '../model/zip.js';
+import { clockToSet, clockRow } from './deploy.js';   // the same clock control as the REPL deploy; used at call time only (deploy.js imports this module)
 
 let app, gateOk = false, busy = false, last = null;
 export function init(a) { app = a; }
@@ -31,6 +32,9 @@ async function write(btn, render) {
   { const why = app.deployBlocker(); if (why) { log.err(`deploy refused: ${why}`); return; } }
   busy = true; setLast(null); render();
   try {
+    const t = clockToSet();   // before the files, as the REPL path does: the reload after the puts reads the clock into its banner
+    if (t && d.setClock) { await d.setClock(t); log.dim(`board clock set to ${t[0]}-${String(t[1]).padStart(2, '0')}-${String(t[2]).padStart(2, '0')} ${String(t[3]).padStart(2, '0')}:${String(t[4]).padStart(2, '0')}:${String(t[5]).padStart(2, '0')} (${app.deployClock.source === 'fixed' ? 'fixed time' : 'this browser\'s time'})`); }
+    else if (t) log.dim('this device cannot set the board clock; skipped');
     const fs = files(cfg);
     for (const f of fs) await d.writeText(f.path, f.data);   // put, verified by size and crc32 by the device
     setLast({ ok: true, files: fs.map(f => ({ path: f.path, size: f.data.length })) });
@@ -82,6 +86,7 @@ export function render(root, rerender) {
         h('ul.diff', {}, changes.map(c => h('li', {}, h('span', {}, c.key), h('span.from', {}, c.from ?? '—'), h('span.to', {}, c.to ?? '—')))))
         : app.onBoard.cfg ? h('p.hint', {}, 'fox.json matches what is on the fox.') : h('p.hint', {}, app.connected && !app.onBoard.listening ? 'No fox.json on the fox yet.' : 'Connect to see the difference.')),
     h('div.card', {}, h('h3', {}, 'Deploy'),
+      app.isNet ? clockRow() : null,
       h('label.gate', {}, h('input', { type: 'checkbox', checked: gateOk, onchange: e => { gateOk = e.target.checked; rerender(); } }),
         h('span', {}, h('b', {}, 'The antenna is fitted.'), ' The fox is on the air within seconds of the reload.')),
       h('div.tools', {}, h('button.btn.primary', { disabled: !ready, onclick: e => write(e.currentTarget, rerender) }, busy ? 'Sending…' : 'Send over the console'),

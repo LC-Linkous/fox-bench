@@ -123,3 +123,11 @@ test('a console whose VFS doubles the carriage return (\\r\\r\\n per line) still
   assert.equal(back.id.callmessage, 'W1ABC');
   await d.close();
 });
+
+test('setClock sends the page\'s wall time as `clock Y-M-DTh:m:s`; the fake reads it back and refuses a non-date', async () => {
+  const link = new FakeConsoleLink({ latency: 2, boardId: 'esp32c3-foxlibc' }); const d = new ConsoleDevice(link); const sent = []; d.onLog = (t, c) => { if (c === 'tx') sent.push(t); };
+  await d.setClock([2026, 12, 22, 0, 12, 34]);
+  assert.ok(sent.includes('clock 2026-12-22T00:12:34'), sent.join('|'));
+  const r = await d.command('clock'); assert.ok(r.ok && r.lines.join(' ').includes('clock=2026-12-22T00:12:34'), r.lines.join('|'));
+  const bad = await d.command('clock now'); assert.ok(!bad.ok);
+});

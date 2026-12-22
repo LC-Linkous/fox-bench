@@ -340,7 +340,7 @@ not fit falls back to the defaults file, reported in the banner as
 | `schedule.kind` | `duty` | the only kind |
 | `schedule.wake_s` | 1–3600 | radio up for this long each cycle |
 | `schedule.sleep_s` | 0–86400 | then off for this long; 0 = always on |
-| `schedule.sleep` | `off` \| `deep` | how the off time is spent: radio off with USB alive (the page keeps its connection), or **deep sleep** (`alarm`): the board reboots at the end, the USB port disappears meanwhile, the cycle count restarts at 0 |
+| `schedule.sleep` | `off` \| `deep` | how the off time is spent: radio off with USB alive (the page keeps its connection), or **deep sleep** (`alarm`; `esp_deep_sleep` in C): the board reboots at the end, the USB port disappears meanwhile, the cycle count restarts at 0. Awake and in `off`, the board clock runs on the 40 MHz crystal (±20 ppm, a second or two a day); through a deep sleep it runs on the chip's RC oscillator, 0.1–1 % after calibration — a minute or two over a hunt — which is fine for `stealth.start.at` and `checkpoint.stop_at` and not for the shell game (refused with `deep`; use `off`, the same silence, awake). No board keeps the clock through a power cycle |
 | `led.enabled` | bool | status LED: 900/100 ms blink while the radio is up, a double flash every 2 s when unconfigured |
 | `fleet.*` | | as the FM contract |
 
@@ -491,7 +491,9 @@ turn. It follows the board clock (`clock_seconds`, a zone-less sum of the
 RTC's components since 2000-01-01; the page computes the same from local
 time); with the clock unset the fox keeps its seat's identity and says so
 once. The shell game sets both the name and the MAC, so MAC rotation, name
-rotation and payload names are errors beside it. The Fleet tab's **Shell
+rotation and payload names are errors beside it, and so is `schedule.sleep:
+deep` (the foxes must agree on the wake to a few seconds; a clock carried
+through deep sleep drifts 0.1–1 %). The Fleet tab's **Shell
 game** card writes the same list to several saved profiles with their
 seats and shows the rotation table.
 

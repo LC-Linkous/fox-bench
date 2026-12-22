@@ -152,8 +152,8 @@ class ConsoleBoard:
         # a feature section the C firmware has not built (payload, checkpoint, ...) is reported partial and dropped, as the real one does
         unbuilt = [k for k in ("payload", "checkpoint", "stealth", "sense", "vary", "modes") if (cfg.get(k) or {}).get("enabled")]
         st = "partial(%s)" % ",".join(unbuilt) if unbuilt else "ok"
-        lines = "FOX template=%s/1.0.1 foxlib=c-0.1.14 board=%s uid=0123456789abcdef cfg=%s radio=ok id=%s freq=none net=%s name=\"%s\" mac=F2:B0:00:00:00:01 clock=unset mem=180000\n" % (
-            cfg.get("template", "?"), self.board, st, "set" if call and "N0CALL" not in call else "unset", kind, call)
+        lines = "FOX template=%s/1.0.1 foxlib=c-0.1.14 board=%s uid=0123456789abcdef cfg=%s radio=ok id=%s freq=none net=%s name=\"%s\" mac=F2:B0:00:00:00:01 clock=%s mem=180000\n" % (
+            cfg.get("template", "?"), self.board, st, "set" if call and "N0CALL" not in call else "unset", kind, call, getattr(self, "clock", None) or "unset")
         for k in unbuilt: lines += "  cfg: %s -> default (not in this firmware)\n" % k
         built = kind in ("wifi-ap", "wifi-probe")      # the C firmware's Wi-Fi kinds (0.1.19); ble waits for its turn
         if not built: lines += "  note: %s is not in this firmware yet: the fox stays silent\n" % kind
@@ -174,6 +174,10 @@ class ConsoleBoard:
             else: self.emit("err: no such file\n")
         elif cmd == "health": self.emit(json.dumps({"free": 180000, "after_import": 180000, "import_s": 0, "with_fox": 150000, "foxlib": "c-0.1.14", "fatal": None}) + "\nok\n")
         elif cmd == "scan": self.emit("-38 ch6 neighbour-1\n-71 ch11 neighbour-2\nok\n")
+        elif cmd == "clock":     # the ESP32 console (0.1.20): the page's wall time, no zone; read back as clock= in the banner
+            if arg and not re.match(r"^20[2-9]\d-\d\d-\d\dT\d\d:\d\d:\d\d", arg): self.emit("err: clock YYYY-MM-DDTHH:MM:SS (2020-2099)\n"); return
+            if arg: self.clock = arg[:19]
+            self.emit("clock=%s\nok\n" % (getattr(self, "clock", None) or "unset"))
         elif cmd == "status": self.emit(self.banner().split("\n")[0] + "\nuptime=12s reset=power_on version=0.1.14\nrevision=3 si5351=ok carrier=146565000.0 keyed=0 attenuation=20 i2c_write_us=0 i2c_errors=0 core1=ok correction_ppm=0.0 state=1\nok\n")
         elif cmd == "batt": self.emit("batt=4.02 V charging=no\nok\n")
         elif cmd == "key":
@@ -224,7 +228,7 @@ class ConsoleBoard:
         m = re.match(r"^put (\S+) (\d+)$", text)
         if m:
             self.put = (m.group(1), int(m.group(2)), []); self.emit("send\n"); return
-        if not self.replay: return self.live(text)
+        if not self.replay or text.startswith("clock"): return self.live(text)   # a clock is never the recording's: answered live
         e = self.replay._take("con", cmd=text)
         if not e:
             self.replay.misses.append(text); self.emit("err: not in the recording: %s\n" % text); return

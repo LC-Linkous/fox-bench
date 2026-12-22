@@ -67,6 +67,14 @@ export class ConsoleDevice extends Device {
       this.link.write(text.trim() + '\r\n').catch(e => { clearTimeout(timer); this._pending = null; reject(e); });
     }));
   }
+  /** Set the board clock: t = [Y, M, D, h, m, s], the page's wall time with no zone (`clock YYYY-MM-DDTHH:MM:SS`); the fox
+   *  reads it back as clock= in its banner, like a CircuitPython fox after rtc.RTC().datetime. */
+  async setClock(t) {
+    const p = n => String(n).padStart(2, '0');
+    const r = await this.command(`clock ${t[0]}-${p(t[1])}-${p(t[2])}T${p(t[3])}:${p(t[4])}:${p(t[5])}`);
+    if (!r.ok) throw new Error(r.error || 'the fox refused the clock');
+    return r;
+  }
   /** Console drawer: send a line without waiting; replies show up as fox output. */
   /** Console drawer: send a line without waiting for its reply — but after whatever command is in flight, and once the
    *  fox has been quiet for a moment (a line typed into the middle of the boot banner was lost on a real board). */
@@ -193,6 +201,10 @@ export class FakeConsoleLink extends Link {
       case 'get': { if (!FakeConsoleLink.FILE_OK.test(a[0] || '')) { reply('err: refused name'); break; } const b = this.files.get(a[0]); if (!b) { reply('err: no such file'); break; } const t = b64(b), ls = []; for (let i = 0; i < t.length; i += 76) ls.push(t.slice(i, i + 76)); reply(`size=${b.length} crc32=${hex8(crc32(b))}\r\n${ls.join('\r\n')}${ls.length ? '\r\n' : ''}.\r\nok`); break; }
       case 'rm': { if (!FakeConsoleLink.FILE_OK.test(a[0] || '')) { reply('err: refused name'); break; } if (!this.files.has(a[0])) { reply('err: no such file'); break; } this.files.delete(a[0]); reply('ok'); break; }
       case 'scan': reply('-52 ch1 neighbour-1 | -80 ch6 neighbour-2\r\nok'); break;
+      case 'clock': {   // the ESP32 console (0.1.20): set with the page's wall time, read back; refused when it is not a date
+        if (a[0] && !/^20[2-9]\d-\d\d-\d\dT\d\d:\d\d:\d\d/.test(a[0])) { reply('err: clock YYYY-MM-DDTHH:MM:SS (2020-2099)'); break; }
+        if (a[0]) this.clock = a[0].slice(0, 19);
+        reply(`clock=${this.clock || 'unset'}\r\nok`); break; }
       case 'health': reply(`{"free": 180000, "after_import": 180000, "import_s": 0, "with_fox": 150000, "foxlib": "c-${FAKE_VERSION}", "fatal": null}\r\nok`); break;
       case 'help': reply('fox-bench PicoFox console\r\n  status            banner line, revision, charging, drive, files\r\n  key <s>           unmodulated carrier for s seconds (max 60)\r\n  tone <hz> <s>     carrier with a tone\r\n  id                send the ID once now\r\n  freq <mhz>        retune until the next reload\r\n  atten <0-127>     attenuator code now (rev 3 boards; dB per step not yet metered)\r\n  batt              charging state (no voltage sense on this board)\r\n  files | put <name> <size> | get <name> | rm <name>\r\n  reload | stop | uid | version | reboot | bootsel\r\nok'); break;
       case 'status': reply(`${this.banner().split('\r\n')[1]}\r\nuptime=${Math.floor((Date.now() - this._t0) / 1000)}s reset=power_on version=${FAKE_VERSION}\r\nrevision=${this.revision} si5351=ok carrier=${(this.carrier * 1e6).toFixed(1)} keyed=${this.keyed ? 1 : 0} attenuation=${this.atten} i2c_write_us=78 i2c_errors=0 core1=ok correction_ppm=0.0 state=${this.keyed ? 1 : 0}\r\ncharging=${this.charging ? 'yes' : 'no'} host_drive=no host_writes=0 dirty=0\r\nfiles: board.json 77  README.txt 212  defaults.json 1830  fox.json 1830\r\nok`); break;

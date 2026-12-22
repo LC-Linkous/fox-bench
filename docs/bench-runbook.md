@@ -48,6 +48,35 @@ decides something in code or in the catalog. Write the answers into
 | Q15 | Where does the bare ESP32-C3 hang when a network template starts? | **Answered 2026-11-19** with the boot trace: `init: ble workflow switched off (free 46704)` was the last line, then the port dropped (a reset). The next step is `import wifi` → `esp_wifi_init`, which could not get its RAM: the Python heap had grown into it (121 kB free at the prompt, 46 kB when `NetFox` started, because `foxlib/__init__.py` imported the whole FM stack on the way to `netfox`). Fixed in foxlib 1.10.7 (FM imports lazy, `wifi`/`_bleio` imported first). The hang was a reboot loop: the crash → safe mode → `safemode.py` reset → crash again, 50 × 5 s; safemode.py now stops after 3 crashes | re-test wifi-beacon on the C3 with 1.10.7 (trace on): the banner, then the four templates |
 | Q13 | Which BLE powers does the nRF52840 take? | ble-beacon at 9 dBm on the Nano 33 BLE: `note: this chip has no 9 dBm BLE step; advertising at 8 dBm` and the beacon is on the air | the BLE power steps the page offers per chip |
 
+## Time on the boards: what to expect from `clock=`
+
+The page sets the board clock at deploy (*Set the board clock* on the
+Deploy tab; `clock` over an ESP32 console, `rtc.RTC().datetime` over the
+REPL) and the banner reads it back as `clock=`. What it will do after that:
+
+- **Awake, and in `schedule.sleep: off`** (the fox quiet but running
+  between wakes): the 40 MHz crystal, ±10–20 ppm — one or two seconds a
+  day. Duty cycles are timed to the millisecond. `stealth.start.at`,
+  `checkpoint.stop_at` and the shell game are good for a hunt day.
+- **Through a deep sleep**: the crystal is off and the RTC domain runs on
+  the chip's internal RC oscillator (~136–150 kHz; calibrated against the
+  crystal at each boot). Expect **0.1–1 %, 15 s to 2 min over a four-hour
+  hunt**, worse cold than on the bench. No XIAO ESP32 has a 32 kHz watch
+  crystal; the XIAO nRF52840 does (±20 ppm through sleep); the PicoFox
+  never sleeps. The C firmware marks a clock that came through a deep
+  sleep `clock=<time>(rc)`. Fine for a timed start; **not for the shell
+  game**, which the page refuses with deep sleep — `off` is the same
+  silence on the air at ~15–25 mA instead of ~50–100 µA.
+- **A power cycle forgets the clock** on every board (`clock=unset`); the
+  fox then runs its relative schedule only and the banner says so. Foxes
+  are redeployed between hunts, so set the clock then and do not switch
+  them off.
+- Deep sleep's wake is a reset: ~150–300 ms to the banner, the AP on the
+  air ~0.5 s later; the USB port re-enumerates (~1 s on Linux; Listen
+  reconnects, Deploy needs an awake window). P3 in
+  `docs/foxlib-c-esp32-plan.md` is the measurement still owed: an hour of
+  deep sleep with the clock set, the banner on wake against the laptop.
+
 ## 1. PicoFox re-run (foxlib-c 0.1.14 / page 0.18.35)
 
 From foxlib-c 0.1.12 the script runs the PicoFox too, over its console

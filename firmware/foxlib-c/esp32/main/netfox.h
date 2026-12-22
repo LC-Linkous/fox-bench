@@ -26,4 +26,8 @@ bool netfox_bench_key(uint32_t ms);              /* radio up for ms; prints foxl
 bool netfox_bench_scan(void);                    /* prints "-dBm ch<n> name" lines */
 void netfox_bench_stop(void);
 void netfox_health_json(char *buf, int n);
+/* the board clock (console `clock`): "YYYY-MM-DDTHH:MM:SS", the page's wall time with no zone, as the CircuitPython foxes keep it */
+bool netfox_clock_set(const char *text);
+bool netfox_clock_is_set(void);
+void netfox_clock_text(char *out, int n);        /* the banner's clock= value: unset | the time | the time + "(rc)" after a deep sleep */
 #endif

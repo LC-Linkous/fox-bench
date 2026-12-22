@@ -14,6 +14,23 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### Page 0.18.43 + foxlib-c 0.1.20 — the board clock on the C foxes
+
+- The ESP32 console gains `clock [YYYY-MM-DDTHH:MM:SS]`: the page sends
+  its wall time before the files when *Set the board clock* is ticked (the
+  Deploy card of a console-configured fox now has the same clock control
+  as the REPL foxes'), `hw_smoke.py` sends the laptop's, and the banner
+  reads it back as `clock=` — `unset`, the time, or the time with `(rc)`
+  when it came through a deep sleep on the RC oscillator. `core/clock.c`
+  does the zone-less date arithmetic (`netstealth.py`'s `clock_seconds`
+  in C, with a host test against Python's values).
+- The page refuses the shell game with deep sleep: the foxes must agree on
+  the wake, and a clock carried through deep sleep drifts 0.1–1 %. The
+  drift figures and the deep-sleep decisions are written down —
+  `docs/bench-runbook.md` ("Time on the boards"), `CONFIG.md` at
+  `schedule.sleep` and the shell game, the Payload tab's deep-sleep line,
+  `PROTOCOL.md` for the command.
+
 ### Page 0.18.42 + foxlib-c 0.1.19 — `wifi-probe` in C; the ESP32 build plan
 
 - The C firmware's second network kind: `wifi-probe` is a station with the

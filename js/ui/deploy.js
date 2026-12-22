@@ -73,12 +73,12 @@ const setLast = r => { lastResult = r; app.lastDeploy = r ? {...r, at: new Date(
 export function init(a, el) { app = a; root = el; app.deployClock = loadClock(); app.deployRecovery = loadRecovery(); app.setDeployClock = patch => { Object.assign(app.deployClock, patch); saveClock(app.deployClock); app.changed('deploy'); }; drive.init(a); foxlibc.init(a); consoleFox.init(a); app.listeners.add(render); render(); }
 
 /** The clock control (Deploy card): on, and from where. Changing it re-runs the page checks (stealth.start.at wants it on). */
-function clockRow() {
+export function clockRow() {
   const c = app.deployClock;
   const set = patch => { Object.assign(c, patch); saveClock(c); app.changed('deploy'); };
   const fixed = h('input', { type: 'datetime-local', value: c.fixed, step: 1, disabled: c.source !== 'fixed', style: 'margin-left:6px' }); fixed.addEventListener('change', () => set({ fixed: fixed.value }));
   return h('div.row', { style: 'flex-wrap:wrap;gap:6px 12px;align-items:center;margin:6px 0' },
-    check('Set the board clock', c.enabled, v => set({ enabled: v }), 'CircuitPython boots at 2000-01-01; a timed start needs real time'),
+    check('Set the board clock', c.enabled, v => set({ enabled: v }), 'CircuitPython boots at 2000-01-01 and the C firmware at 1970; a timed start and the shell game need real time'),
     c.enabled ? h('label.row', {},
       h('select', { onchange: e => set({ source: e.target.value }) },
         h('option', { value: 'browser', selected: c.source === 'browser' }, 'this browser\'s time, now'),

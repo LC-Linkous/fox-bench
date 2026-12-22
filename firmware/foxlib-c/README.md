@@ -140,7 +140,12 @@ One application, four images: `esp32/` is built once per chip by CI's
   `not in this firmware yet`; the order of the rest is
   `docs/foxlib-c-esp32-plan.md`.
 - **Console** (`esp32/main/console.c`): `help status key <s> scan health
-  files put get rm reload stop uid version reboot`; `health` answers the
+  clock files put get rm reload stop uid version reboot`; `clock
+  YYYY-MM-DDTHH:MM:SS` sets the board clock (the page's wall time, as the
+  REPL foxes get it; `core/clock.c`), read back as `clock=` in the banner —
+  `unset` after a power cycle, the time, or the time with `(rc)` when it
+  came through a deep sleep on the RC oscillator (0.1–1 % drift,
+  `docs/foxlib-c-esp32-plan.md` §4); `health` answers the
   JSON the Bench tab's health card and `hw_smoke` read; `scan` answers
   `-<dBm> ch<n> <name>` lines like the CircuitPython foxes' `rssi`.
 - **LED**: `pins.led` when the hardware has one (the bare XIAO C3 has none).

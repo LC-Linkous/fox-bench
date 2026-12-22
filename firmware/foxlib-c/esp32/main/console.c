@@ -41,6 +41,7 @@ static void help(void) {
              "  key <s>           radio up for s seconds (max 60): the Bench tab's Radio up\r\n"
              "  scan              what the radio hears: -dBm ch<n> name\r\n"
              "  health            the board's numbers as JSON\r\n"
+             "  clock [Y-M-DTh:m:s]  read, or set, the board clock (the page's wall time; a timed start and the shell game follow it)\r\n"
              "  files | put <name> <size> | get <name> | rm <name>\r\n"
              "  reload | stop | uid | version | reboot\r\n");
 }
@@ -59,6 +60,10 @@ static void dispatch(char *cmd) {
     else if (!strcmp(cmd, "version")) con_printf("foxlib-c %s board=%s\r\nok\r\n", VERSION_TAG + 16, BOARD_ID);
     else if (!strcmp(cmd, "files")) { char files[256]; fs_list(files, sizeof files); con_printf("%s\r\nok\r\n", files); }
     else if (!strcmp(cmd, "health")) { char b[200]; netfox_health_json(b, sizeof b); con_printf("%s\r\nok\r\n", b); }
+    else if (!strcmp(cmd, "clock")) {
+        if (arg && *arg && !netfox_clock_set(arg)) con_puts("err: clock YYYY-MM-DDTHH:MM:SS (2020-2099)\r\n");
+        else { char b[32]; netfox_clock_text(b, sizeof b); con_printf("clock=%s\r\nok\r\n", b); }
+    }
     else if (!strcmp(cmd, "key")) { double s = arg ? atof(arg) : 2; if (s <= 0 || s > 60) con_puts("err: 0 < s <= 60\r\n"); else if (!netfox_bench_key((uint32_t)(s * 1000))) con_puts("err: no usable configuration\r\n"); }   /* the ok comes when the radio is down again */
     else if (!strcmp(cmd, "scan")) { if (netfox_bench_scan()) con_puts("ok\r\n"); else con_puts("err: scan failed\r\n"); }
     else if (!strcmp(cmd, "stop")) { netfox_bench_stop(); con_puts("ok\r\n"); }

@@ -1366,6 +1366,9 @@ class ConsoleRun(Run):
         """put defaults.json then fox.json; the fox reloads about a second after the last and prints its banner."""
         a, r, fox = self.a, self.r, t["fox"]
         t["finds_before"] = r.read_file("finds.csv") if t["portal_on"] else None
+        if not self.picofox:   # the ESP32 console takes the laptop's wall time (0.1.20); the banner reads it back as clock=
+            try: r.cmd("clock " + time.strftime("%Y-%m-%dT%H:%M:%S"))
+            except (RuntimeError, TimeoutError) as e: print("  clock not set: %s" % str(e)[:80])
         r.write_file("defaults.json", json.dumps(t["defaults"]))
         t0 = time.monotonic()
         r.write_file("fox.json", json.dumps(fox, indent=1))

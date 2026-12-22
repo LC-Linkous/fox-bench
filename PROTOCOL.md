@@ -172,4 +172,11 @@ foxlib's `key_for` does (`ok wifi-ap <name> (<mac>) for <s> s`, radio
 notes appended); `scan` prints what the radio hears, one `<dBm> ch<n>
 <name>` entry per line; `health` prints the board's numbers as one JSON
 line (`free`, `with_fox`, `foxlib`, `fatal`); the find and near logs are
-`finds.csv` and `near.csv`, read with `get`.
+`finds.csv` and `near.csv`, read with `get`. `clock YYYY-MM-DDTHH:MM:SS`
+(0.1.20) sets the board clock — the page's own wall time, no zone, the
+same tuple the REPL path writes into `rtc.RTC().datetime` — and `clock`
+alone reads it; the page sends it before the files when *Set the board
+clock* is ticked, and the banner reads it back as `clock=`: `unset` (the
+system clock starts in 1970 and a power cycle forgets it), the time, or
+the time with `(rc)` after a deep sleep, when it was carried on the chip's
+RC oscillator (0.1–1 % drift; `docs/foxlib-c-esp32-plan.md` §4).
