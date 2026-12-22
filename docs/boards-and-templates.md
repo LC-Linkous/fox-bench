@@ -68,7 +68,7 @@ The PicoFox rows under fox-bench firmware other than `morse-songs` and
 | `wifi-beacon` | Wi-Fi 2.4 (5 GHz on the C5) | an access point with the callsign or a chosen name as the SSID, a chosen MAC | — (BLE only) | **yes** | **yes** | **yes** | — | **yes** | **yes** |
 | `wifi-probe` | Wi-Fi 2.4 | a station probing for chosen SSIDs, so a sniffer sees the name and MAC | — | **yes** | **yes** | **yes** | — | **yes** on the C6; built on the C3/S3 | yes (0.1.19, not yet run) |
 | `ble-beacon` | BLE | an advertiser with the callsign or a chosen name as the device name | **yes** | **yes** | **yes** | **yes** | **yes** | **yes** | **yes** |
-| `puzzle-beacon` | BLE | `ble-beacon` with the payload section on: rotating names, iBeacon codes, Eddystone frames | **yes** | **yes** | **yes** | **yes** | **yes** | boots as a plain beacon (`payload` partial) | same |
+| `puzzle-beacon` | BLE | `ble-beacon` with the payload section on: rotating names, iBeacon codes, Eddystone frames | **yes** | **yes** | **yes** | **yes** | **yes** | yes (0.1.23, not yet run) | yes (0.1.23, not yet run) |
 | `checkpoint` | Wi-Fi 2.4 | an open access point serving a sign-in page with a code, keeping a find log | — | **yes** | **yes** | **yes** | — | *(silent)* — the AP comes up, the portal does not | *(silent)* |
 
 ## 3. Payloads: what a fox transmits, per board
@@ -95,8 +95,8 @@ The `stealth` and `sense` sections of a network fox (phases C, E′, G, H of
 the plan), on the Payload tab. The page offers each knob only when the
 board's radios allow it (`js/ui/net.js`, `js/model/netschema.js`); the
 firmware refuses the rest. All of these run in **foxlib** (CircuitPython);
-**foxlib-c** on the ESP32s accepts the sections and reports them
-`not in this firmware`.
+**foxlib-c** on the ESP32s runs the `stealth` rows since 0.1.23 (not yet
+benched) and reports the `sense` and `checkpoint` ones `partial`.
 
 | feature | section | needs | ESP32 C6 / C5 / S3 | ESP32-C3 bare (BLE only) | nRF52840 |
 |---|---|---|---|---|---|
@@ -133,8 +133,10 @@ table and the 2026-12-22 sessions:
 | `wifi-beacon` | **on the air** | **on the air** | **on the air** (IDF 5.5) | **on the air** |
 | `ble-beacon` (0.1.21) | **on the air** | **on the air** | **on the air** | **on the air** |
 | `wifi-probe` (0.1.19) | built | **on the air** (21 probes sniffed) | built | built |
-| `puzzle-beacon`'s payload, `checkpoint` portal | accepted, silent | accepted, silent | accepted, silent | accepted, silent |
-| contest features | accepted, reported `partial(...)` | same | same | same |
+| `puzzle-beacon`'s payload, the stealth features (0.1.23) | built, not yet run | built, not yet run | built, not yet run | built, not yet run |
+| `checkpoint` portal, `sense` | accepted, silent | accepted, silent | accepted, silent | accepted, silent |
+| `payload`, `stealth` | built (0.1.23) | built | built | built |
+| `checkpoint`, `sense` | accepted, reported `partial(...)` | same | same | same |
 | free heap, Wi-Fi AP up (0.1.18) | ~71 KB | ~175 KB | ~60 KB (before PSRAM) | ~133 KB (before PSRAM) |
 | free heap, BLE beacon up (0.1.21/22) | ~36 KB | ~125 KB | ~8.4 MB (PSRAM on) | ~8.4 MB (PSRAM on) |
 | console | USB-Serial-JTAG: `fox.json` over `put`, banner, `health`, `scan`, `key`, `reload`; deep sleep takes the console away (not offered yet) | same | same | same |
