@@ -297,6 +297,10 @@ the network-fox tick-list below is a clean row for every variant, and the C3 has
 one, so if all four passed, flip it in `boards/esp32c3.json` and add a
 CHANGELOG line. Then `wifi-probe` needs a note in the Recordings section below:
 replaying a sniffer run needs `firmware/sim/pty_sniffer.py` on the second pty.
+The first recording from a real C-firmware board is
+`tests/fixtures/bench/seeed_xiao_esp32c6-foxlibc-probe-2026-12-22.json`
+(`wifi-probe` on the C6, 0.1.21); the recorder scrubs the callsign inside the
+base64 of a console `get` too, with the file's size and crc32 refitted.
 
 ## 3a. The C3 hang (2026-11-18/19, before foxlib 1.10.6)
 

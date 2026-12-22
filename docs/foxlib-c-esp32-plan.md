@@ -80,11 +80,12 @@ of a guess.
 
 | | C3 | C6 | C5 | S3 |
 |---|---|---|---|---|
-| RAM free, Wi-Fi AP up, 0.1.18 | **71 KB** | 175 KB | **60 KB** (PSRAM off; the dual-band driver is the bigger one) | 133 KB |
-| unused headroom | the trims above | — | 8 MB PSRAM (`CONFIG_SPIRAM`, off today — **on before BLE**, step 3) | 8 MB PSRAM (off today) |
+| RAM free, Wi-Fi AP up, 0.1.18 | **71 KB** | 175 KB | 60 KB (PSRAM off) | 133 KB |
+| RAM free, BLE beacon up, 0.1.21/22 | **36 KB** (P1: fits) | 125 KB | **8.37 MB** (PSRAM on) | **8.40 MB** (PSRAM on) |
+| unused headroom | the trims above | — | 8 MB PSRAM on as heap since 0.1.21 | 8 MB PSRAM on as heap since 0.1.21 |
 | `wifi-beacon` | on the air | on the air | on the air (IDF 5.5 image, 2026-12-22) | on the air |
-| `wifi-probe` | yes | yes | yes | yes |
-| BLE (NimBLE) | **tight**: one radio time-sliced between Wi-Fi and BLE, 40–80 KB — BLE-only kinds expected to fit, Wi-Fi + BLE at once (mode rotation, split clue) is the measurement | yes (BLE 5.3) | yes | yes |
+| `wifi-probe` | yes | **on the air** (sniffed) | yes | yes |
+| BLE (NimBLE) | **BLE-only fits: 36 KB free on the air (2026-12-22)**; Wi-Fi + BLE at once (mode rotation, split clue) is still the measurement | yes (BLE 5.3), on the air | yes, on the air | yes, on the air |
 | honeypot probe logging | yes (promiscuous mode) | yes | yes | yes |
 | portal | fits as one hunter at a time (`max_clients: 1`); portal + BLE service: decided by step 3's number | yes | yes | yes |
 | 5 GHz AP | — | — | **yes** (the IDF has it; CircuitPython does not yet) | — |
@@ -153,9 +154,9 @@ for all four, a row from the page's Run diagnostics or `hw_smoke.py`,
 
 | step | what | bench evidence | size |
 |---|---|---|---|
-| **1** | `wifi-probe` on the four — *built, 0.1.19* | `hw_smoke.py --sniffer` counts probe requests from the fox's MAC (runbook §3, the sniffer) on the C6; diagnostics on the others | S (one patch) |
+| **1** | `wifi-probe` on the four — *built, 0.1.19; on the air on the C6 2026-12-22, 21 probes heard by the sniffer* | `hw_smoke.py --sniffer` counts probe requests from the fox's MAC (runbook §3, the sniffer) on the C6; diagnostics on the others | S (one patch) |
 | **2** | the clock: console command, deploy sends it, banner states the source; page refuses shell game + deep sleep; drift text in the docs — *built, 0.1.20 / page 0.18.43* | banner `clock=<time>` after a page deploy and after `hw_smoke.py`; `clock=<time>(rc)` after a deep-sleep wake | S |
-| **3** | NimBLE `ble-beacon` — on the C6 first, then the same release on the C3 to read its heap; `scan` learns BLE; PSRAM on for the S3 and C5 while the `sdkconfig`s are open — *built, 0.1.21; the sessions are owed* | a phone sees the name; `key` with the BLE MAC; the C3's `mem=` with Wi-Fi off and with the AP up | M |
+| **3** | NimBLE `ble-beacon` — on the C6 first, then the same release on the C3 to read its heap; `scan` learns BLE; PSRAM on for the S3 and C5 while the `sdkconfig`s are open — *built, 0.1.21; `ble-beacon` on the air on all four 2026-12-22, PSRAM confirmed on the S3 and C5* | a phone sees the name; `key` with the BLE MAC; the C3's `mem=` with Wi-Fi off and with the AP up | M |
 | **4** | `payload` in `core/` → `puzzle-beacon`; host test against `netpayload.py`'s frames | a phone's beacon scanner shows the iBeacon / Eddystone frames; name rotation in the banner | M |
 | **5** | `stealth` in `core/` (chooser, start, modes, shell game, `ble_only`); host test against the sheet's prediction | the sheet's per-wake plan matches the banner's `wifi-ap up: <name> (<mac>) ch<n>` lines over five wakes; the shell game across two boards | M–L |
 | **6** | `sense` (relay, honeypot joins + probes, tags, crowd); `NearLog` in `core/` | relay: two boards, one waits for the other; honeypot: the laptop joins and probes, `near.csv` read back; tags: a phone advertising `HUNT-…` | M |
@@ -181,8 +182,8 @@ lists them as experimental with their rows.
 
 | | question | decided by |
 |---|---|---|
-| P1 | The C3's free heap with NimBLE up: BLE-only, and AP + BLE | step 3's banner |
-| P2 | Does the IDF's directed scan send one probe per SSID per channel, or burst? (affects how many the sniffer should count) | step 1, the sniffer's count against `hw_smoke.py`'s expectation |
+| P1 | The C3's free heap with NimBLE up: BLE-only — **36 KB (2026-12-22)**; AP + BLE still open | step 5 (mode rotation) |
+| P2 | Does the IDF's directed scan send one probe per SSID per channel, or burst? — **answered 2026-12-22**: 21 probes with the name in 30 s (8 rounds) on a sniffer hopping 1/6/11, i.e. the SSID goes out on every channel each round, 2–3 land on the sniffer's | — |
 | P3 | RC drift on a real deep-sleep cycle, bench vs cold | step 8: a fox put to sleep for an hour with the clock set, banner on wake against the laptop |
 | P4 | 5 GHz AP on the C5: which channels the IDF allows as AP under the board's country setting (receive is confirmed: ch153 heard on 2026-12-22) | a `wifi-beacon` deploy with `net.channel: 36` |
 | P5 | Whether the portal's `esp_http_server` fits beside NimBLE on the C3 | step 7 on the C3 |

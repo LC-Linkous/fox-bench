@@ -36,6 +36,10 @@
     "esp32c3",
     "esp32c6",
     "esp32c5",
-    "nrf52840"
+    "nrf52840",
+    "esp32c3-foxlibc",
+    "esp32c6-foxlibc",
+    "esp32c5-foxlibc",
+    "esp32s3-foxlibc"
   ]
 }

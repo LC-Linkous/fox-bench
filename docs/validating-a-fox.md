@@ -57,7 +57,7 @@ What to read in the log:
 reload: console
 FOX template=ble-beacon/1.0.2 foxlib=c-0.1.21 board=esp32c3-foxlibc uid=… cfg=ok radio=ok id=set … clock=2026-12-22T11:43:17 mem=35956
 cycle 0
-ble up: KY4ZR DECOY DECOY KY4ZR (F2:B0:00:00:00:07) for 14 s
+ble up: W1ABC FOX DE W1ABC (F2:B0:00:00:00:07) for 14 s
 ```
 
 `cfg=ok` (or `cfg=partial(section)`: accepted, not run by this firmware —

@@ -66,8 +66,8 @@ The PicoFox rows under fox-bench firmware other than `morse-songs` and
 | template | radio | what it does | C3 bare, CircuitPython (`esp32c3`) | C6 (`esp32c6`) | C5 (`esp32c5`) | S3 (`esp32s3`) | nRF52840 (`nrf52840`) | C3 / C6 / S3, fox-bench firmware (`*-foxlibc`) | C5, fox-bench firmware (`esp32c5-foxlibc`) |
 |---|---|---|---|---|---|---|---|---|---|
 | `wifi-beacon` | Wi-Fi 2.4 (5 GHz on the C5) | an access point with the callsign or a chosen name as the SSID, a chosen MAC | — (BLE only) | **yes** | **yes** | **yes** | — | **yes** | **yes** |
-| `wifi-probe` | Wi-Fi 2.4 | a station probing for chosen SSIDs, so a sniffer sees the name and MAC | — | **yes** | **yes** | **yes** | — | yes (0.1.19, not yet run) | yes (0.1.19, not yet run) |
-| `ble-beacon` | BLE | an advertiser with the callsign or a chosen name as the device name | **yes** | **yes** | **yes** | **yes** | **yes** | yes (0.1.21, not yet run) | yes (0.1.21, not yet run) |
+| `wifi-probe` | Wi-Fi 2.4 | a station probing for chosen SSIDs, so a sniffer sees the name and MAC | — | **yes** | **yes** | **yes** | — | **yes** on the C6; built on the C3/S3 | yes (0.1.19, not yet run) |
+| `ble-beacon` | BLE | an advertiser with the callsign or a chosen name as the device name | **yes** | **yes** | **yes** | **yes** | **yes** | **yes** | **yes** |
 | `puzzle-beacon` | BLE | `ble-beacon` with the payload section on: rotating names, iBeacon codes, Eddystone frames | **yes** | **yes** | **yes** | **yes** | **yes** | boots as a plain beacon (`payload` partial) | same |
 | `checkpoint` | Wi-Fi 2.4 | an open access point serving a sign-in page with a code, keeping a find log | — | **yes** | **yes** | **yes** | — | *(silent)* — the AP comes up, the portal does not | *(silent)* |
 
@@ -131,10 +131,12 @@ table and the 2026-12-22 sessions:
 |---|---|---|---|---|
 | image | `foxbench-esp32c3.bin`, IDF 5.4.2 | `foxbench-esp32c6.bin`, IDF 5.4.2 | `foxbench-esp32c5.bin`, **IDF 5.5** (production silicon) | `foxbench-esp32s3.bin`, IDF 5.4.2 |
 | `wifi-beacon` | **on the air** | **on the air** | **on the air** (IDF 5.5) | **on the air** |
-| `wifi-probe` (0.1.19), `ble-beacon` (0.1.21) | built, not yet run | built, not yet run | built, not yet run | built, not yet run |
+| `ble-beacon` (0.1.21) | **on the air** | **on the air** | **on the air** | **on the air** |
+| `wifi-probe` (0.1.19) | built | **on the air** (21 probes sniffed) | built | built |
 | `puzzle-beacon`'s payload, `checkpoint` portal | accepted, silent | accepted, silent | accepted, silent | accepted, silent |
 | contest features | accepted, reported `partial(...)` | same | same | same |
-| free heap with the fox running | ~71 KB | ~175 KB | ~60 KB (PSRAM off) | ~133 KB |
+| free heap, Wi-Fi AP up (0.1.18) | ~71 KB | ~175 KB | ~60 KB (before PSRAM) | ~133 KB (before PSRAM) |
+| free heap, BLE beacon up (0.1.21/22) | ~36 KB | ~125 KB | ~8.4 MB (PSRAM on) | ~8.4 MB (PSRAM on) |
 | console | USB-Serial-JTAG: `fox.json` over `put`, banner, `health`, `scan`, `key`, `reload`; deep sleep takes the console away (not offered yet) | same | same | same |
 
 The order of what comes next is in `firmware/foxlib-c/README.md`:

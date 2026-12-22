@@ -14,6 +14,28 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### `wifi-probe` in C on the air; the recorder scrubs console file bodies
+
+- The XIAO ESP32C6 ran `wifi-probe` on the C firmware with the sniffer
+  board listening: 21 probe requests from the fox's MAC in 30 s, all
+  carrying the name (plan question P2). A row, `boards_tested`, and the
+  first recording from a real C-firmware board as a CI fixture
+  (`tests/fixtures/bench/seeed_xiao_esp32c6-foxlibc-probe-2026-12-22.json`).
+- `hw_smoke.py --record` scrubs the callsign inside a console `get` reply's
+  base64 as well as in plain text, and refits that file's size and crc32
+  on the `get` header and the matching `put`, so the replay's own files
+  match. The sniffer's missing-hello message is a note, not a fault: the
+  probe counts are what decide.
+
+### Hardware log — `ble-beacon` in C on the four XIAOs
+
+- The XIAO ESP32-C3, C6, C5 and S3 ran `ble-beacon` on the C firmware
+  (0.1.21/0.1.22): deployed from the page, diagnostics 8/8, the name and
+  the static random address seen on a phone. Free heap with the beacon up:
+  36 KB on the C3 (the plan's question P1: a BLE-only fox fits), 125 KB on
+  the C6, 8.4 MB on the C5 and S3 — their PSRAM is on. Rows and
+  `boards_tested`.
+
 ### foxlib-c 0.1.22 — a reload that changes radio family restarts; the sniffer's hello
 
 - A console fox that `reload`s from a Wi-Fi kind to `ble` (or back)

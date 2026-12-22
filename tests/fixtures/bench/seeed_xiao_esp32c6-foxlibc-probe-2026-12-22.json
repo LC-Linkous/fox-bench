@@ -1,0 +1,139 @@
+{
+"format": "fox-bench-bench-recording/2",
+"transport": "console",
+"generated": "2026-12-22T12:57:40",
+"board_id": "esp32c6-foxlibc",
+"uid": "10bda3b07fd8",
+"circuitpython": "none (foxlib-c)",
+"foxlib": "c-0.1.21",
+"args": {
+"board": "esp32c6-foxlibc",
+"channel": null,
+"variant": null,
+"templates": "wifi-probe",
+"call": "W1ABC FOX DE W1ABC",
+"fox": null,
+"freq": null,
+"module": null,
+"observe": "30",
+"key_seconds": "1",
+"yes_antenna": true,
+"no_restore": false,
+"sniffer": "COM25",
+"mpy": false,
+"trace": false,
+"payload": false,
+"checkpoint": false,
+"find_call": "W1XYZ",
+"wifi": null,
+"host_from": null,
+"portal_only": null,
+"verbose": false,
+"family": "foxlib-c"
+},
+"exchanges": [
+{
+"t": 1.672,
+"kind": "con",
+"cmd": "version",
+"out": "foxlib-c 0.1.21 board=esp32c6-foxlibc\nok"
+},
+{
+"t": 1.812,
+"kind": "con",
+"cmd": "uid",
+"out": "uid=10bda3b07fd8\nok"
+},
+{
+"t": 1.953,
+"kind": "con",
+"cmd": "get fox.json",
+"out": "size=535 crc32=b51a0cc4\newogInNjaGVtYSI6IDEsCiAidGVtcGxhdGUiOiAid2lmaS1wcm9iZSIsCiAiYm9hcmQiOiAiZXNw\nMzJjNi1mb3hsaWJjIiwKICJwaW5zIjogewogICJsZWQiOiAiTEVEIiwKICAiYmF0dF9zZW5zZSI6\nIG51bGwKIH0sCiAibmV0IjogewogICJraW5kIjogIndpZmktcHJvYmUiLAogICJzc2lkIjogIkZP\nWEJFTkNIIFdpRmkgUHJvYmUiLAogICJtYWMiOiAiRjI6QjA6MDA6MDA6MDA6MDUiLAogICJ0eF9w\nb3dlcl9kYm0iOiAxNwogfSwKICJpZCI6IHsKICAiY2FsbG1lc3NhZ2UiOiAiVzFBQkMgRk9YIERF\nIFcxQUJDIiwKICAidXNlX2NhbGxzaWduX2FzX25hbWUiOiB0cnVlCiB9LAogInNjaGVkdWxlIjog\newogICJraW5kIjogImR1dHkiLAogICJ3YWtlX3MiOiAxNSwKICAic2xlZXBfcyI6IDUsCiAgInNs\nZWVwIjogIm9mZiIKIH0sCiAibGVkIjogewogICJlbmFibGVkIjogdHJ1ZQogfSwKICJmbGVldCI6\nIHsKICAicHJvZmlsZSI6ICIiLAogICJudW1iZXIiOiBudWxsLAogICJldmVudCI6ICIiLAogICJu\nb3RlcyI6ICJod19zbW9rZSIKIH0KfQ==\n.\nok"
+},
+{
+"t": 2.078,
+"kind": "con",
+"cmd": "get defaults.json",
+"out": "size=472 crc32=986377c8\neyJzY2hlbWEiOiAxLCAidGVtcGxhdGUiOiAid2lmaS1wcm9iZSIsICJib2FyZCI6ICJlc3AzMmM2\nLWZveGxpYmMiLCAicGlucyI6IHsibGVkIjogIkxFRCIsICJiYXR0X3NlbnNlIjogbnVsbH0sICJu\nZXQiOiB7ImtpbmQiOiAid2lmaS1wcm9iZSIsICJzc2lkIjogIkZPWEJFTkNIIFdpRmkgUHJvYmUi\nLCAibWFjIjogIkYyOkIwOjAwOjAwOjAwOjA1IiwgInR4X3Bvd2VyX2RibSI6IDE3fSwgImlkIjog\neyJjYWxsbWVzc2FnZSI6ICJOMENBTEwgREVDT1kgREVDT1kgTjBDQUxMIiwgInVzZV9jYWxsc2ln\nbl9hc19uYW1lIjogZmFsc2V9LCAic2NoZWR1bGUiOiB7ImtpbmQiOiAiZHV0eSIsICJ3YWtlX3Mi\nOiAxNSwgInNsZWVwX3MiOiA1LCAic2xlZXAiOiAib2ZmIn0sICJsZWQiOiB7ImVuYWJsZWQiOiB0\ncnVlfSwgImZsZWV0IjogeyJwcm9maWxlIjogIiIsICJudW1iZXIiOiBudWxsLCAiZXZlbnQiOiAi\nIiwgIm5vdGVzIjogIiJ9fQ==\n.\nok"
+},
+{
+"t": 2.203,
+"kind": "con",
+"cmd": "clock 2026-12-22T12:57:40",
+"out": "clock=2026-12-22T12:57:40\nok"
+},
+{
+"t": 2.391,
+"kind": "put",
+"path": "defaults.json",
+"size": 472,
+"crc": "986377c8",
+"out": "ok size=472 crc32=986377c8"
+},
+{
+"t": 2.578,
+"kind": "put",
+"path": "fox.json",
+"size": 535,
+"crc": "b51a0cc4",
+"out": "ok size=535 crc32=b51a0cc4"
+},
+{
+"t": 3.859,
+"kind": "banner",
+"out": "wifi-probe: 7 round(s) of probe requests\nreload: console\ninitializing system ... \nFOX template=wifi-probe/1.0.1 foxlib=c-0.1.21 board=esp32c6-foxlibc uid=10bda3b07fd8 cfg=ok radio=ok id=set freq=none net=wifi-probe name=\"W1ABC FOX DE W1ABC\" mac=F2:B0:00:00:00:05 clock=2026-12-22T12:57:41 mem=151276\ncycle 0\nwifi-probe up: W1ABC FOX DE W1ABC (F2:B0:00:00:00:05) for 14 s\n"
+},
+{
+"t": 34.219,
+"kind": "listen",
+"seconds": 0.1,
+"out": "wifi-probe: 8 round(s) of probe requests\ncycle 1\nwifi-probe up: W1ABC FOX DE W1ABC (F2:B0:00:00:00:05) for 14 s\n"
+},
+{
+"t": 34.344,
+"kind": "con",
+"cmd": "health",
+"out": "{\"free\": 147084, \"after_import\": 147084, \"import_s\": 0, \"with_fox\": 149152, \"foxlib\": \"c-0.1.21\", \"fatal\": null}\nok"
+},
+{
+"t": 36.953,
+"kind": "con",
+"cmd": "scan",
+"out": "-49 ch6 neighbour-1\n-91 ch1 neighbour-1\n-92 ch3 neighbour-1\n-93 ch1 neighbour-1\n-93 ch3 neighbour-1\n-94 ch3 neighbour-1\n-97 ch8 neighbour-1\nok"
+},
+{
+"t": 38.094,
+"kind": "con",
+"cmd": "key 1",
+"out": "wifi-probe: 7 round(s) of probe requests\nwifi-probe up: W1ABC FOX DE W1ABC (F2:B0:00:00:00:05) for 0 s\nwifi-probe: 1 round(s) of probe requests\nok wifi-probe W1ABC FOX DE W1ABC (F2:B0:00:00:00:05) for 1.0 s"
+},
+{
+"t": 38.219,
+"kind": "con",
+"cmd": "stop",
+"out": "ok"
+},
+{
+"t": 38.406,
+"kind": "put",
+"path": "fox.json",
+"size": 535,
+"crc": "b51a0cc4",
+"out": "ok size=535 crc32=b51a0cc4"
+},
+{
+"t": 38.594,
+"kind": "put",
+"path": "defaults.json",
+"size": 472,
+"crc": "986377c8",
+"out": "ok size=472 crc32=986377c8"
+},
+{
+"t": 39.828,
+"kind": "banner",
+"out": "cycle 0\nwifi-probe up: W1ABC FOX DE W1ABC (F2:B0:00:00:00:05) for 14 s\nwifi-probe: 1 round(s) of probe requests\nreload: console\ninitializing system ... \nFOX template=wifi-probe/1.0.1 foxlib=c-0.1.21 board=esp32c6-foxlibc uid=10bda3b07fd8 cfg=ok radio=ok id=set freq=none net=wifi-probe name=\"W1ABC FOX DE W1ABC\" mac=F2:B0:00:00:00:05 clock=2026-12-22T12:58:17 mem=151052\ncycle 0\nwifi-probe up: W1ABC FOX DE W1ABC (F2:B0:00:00:00:05) for 14 s\n"
+}
+],
+"_": "format 2: one 'write' line per file (path, size, crc) instead of its bytes; the callsign replaced by W1ABC FOX DE W1ABC; scan results scrubbed (8 callsign mention(s) replaced, 7 scan neighbour(s) renamed)"
+}

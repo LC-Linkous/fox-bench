@@ -52,7 +52,7 @@ load, and pass --yes-antenna to say you did.
 
 SPDX-License-Identifier: GPL-2.0-only
 """
-import argparse, glob, json, os, re, sys, time, zlib
+import argparse, base64, binascii, glob, json, os, re, sys, time, zlib
 from datetime import datetime
 
 try:
@@ -99,10 +99,33 @@ def scrub_recording(exchanges, args, call):
             t = t.replace(call, RECORD_CALL)
         return "\n".join(scrub_line(l) for l in t.split("\n"))
 
+    def scrub_console_get(e):
+        """A console `get` reply carries the file as base64: the callsign inside it is not text to scrub_text. Decode,
+        scrub, re-encode, and put the new size and crc32 on the header line and on the `put` of the same path (the
+        replay's own put sends the scrubbed file, so the recorded reply must match it)."""
+        nonlocal n_call
+        lines = e["out"].split("\n")
+        if not lines or not lines[0].startswith("size="): return None
+        body = "".join(l for l in lines[1:] if l not in (".", "ok"))
+        try: raw = base64.b64decode(body)
+        except (ValueError, binascii.Error): return None
+        if not (call and call.encode() in raw): return None
+        n_call += raw.count(call.encode()); raw = raw.replace(call.encode(), RECORD_CALL.encode())
+        b64 = base64.b64encode(raw).decode(); size, crc = len(raw), "%08x" % (zlib.crc32(raw) & 0xffffffff)
+        e["out"] = "\n".join(["size=%d crc32=%s" % (size, crc)] + [b64[i:i + 76] for i in range(0, len(b64), 76)] + [".", "ok"])
+        return size, crc
+
+    refit = {}
     for e in exchanges:
+        if e.get("kind") == "con" and str(e.get("cmd", "")).startswith("get ") and isinstance(e.get("out"), str):
+            r = scrub_console_get(e)
+            if r: refit[e["cmd"][4:]] = r
         for k in ("cmd", "out", "err"):
             if isinstance(e.get(k), str):
                 e[k] = scrub_text(e[k])
+    for e in exchanges:
+        if e.get("kind") == "put" and e.get("path") in refit:
+            e["size"], e["crc"] = refit[e["path"]]; e["out"] = "ok size=%d crc32=%s" % refit[e["path"]]
     if call and args.get("call") and args["call"] != RECORD_CALL:
         args["call"] = RECORD_CALL
     if call and isinstance(args.get("fox"), dict):
@@ -917,7 +940,7 @@ class Run:
         self.sniffer = None
         if a.sniffer:
             self.sniffer = Sniffer(a.sniffer)
-            print("sniffer on %s: %s" % (a.sniffer, "hello %s" % self.sniffer.hello if self.sniffer.hello else "no hello line in 8 s after a soft reboot (is tools/sniffer/code.py on this board? tools/sniffer/put.py puts it there)"))
+            print("sniffer on %s: %s" % (a.sniffer, "hello %s" % self.sniffer.hello if self.sniffer.hello else "hello not seen in 8 s (probes are still counted; if the count stays 0, tools/sniffer/put.py puts code.py on this board)"))
         self.host = (ReplayHost(a.host_from) if a.host_from else HostWifi(a.wifi, self.recording)) if (a.payload or a.checkpoint) else None
         if self.host: print("host Wi-Fi: %s (%s)" % (self.host.iface, ", ".join(f for f, on in (("--payload", a.payload), ("--checkpoint", a.checkpoint)) if on)))
         self.r = self.open_link(pick_port(a.port))
