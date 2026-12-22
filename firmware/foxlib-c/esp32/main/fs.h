@@ -14,4 +14,6 @@ bool fs_remove(const char *name);                           /* false when missin
 bool fs_exists(const char *name);
 long fs_size(const char *name);
 int fs_list(char *out, size_t cap);                         /* "name size  name size ..." */
+bool fs_append(const char *name, const void *data, size_t n);
+long fs_count_lines(const char *name);                      /* non-empty lines, -1 if missing */
 #endif

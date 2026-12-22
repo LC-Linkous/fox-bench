@@ -6,7 +6,7 @@ CFLAGS ?= -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-parameter -D_GNU_S
 # UBSan catch what -Wall cannot. SANITIZE= (empty) turns them off for a compiler without them.
 SANITIZE ?= -fsanitize=address,undefined -fno-sanitize-recover=undefined
 CFLAGS += $(SANITIZE)
-CORE := ../core/json.c ../core/report.c ../core/morse.c ../core/melody.c ../core/schedule.c ../core/synth.c ../core/sstv.c ../core/cfg.c ../core/netcfg.c ../core/filexfer.c ../core/echo.c
+CORE := ../core/json.c ../core/report.c ../core/morse.c ../core/melody.c ../core/schedule.c ../core/synth.c ../core/sstv.c ../core/cfg.c ../core/netcfg.c ../core/netfeat.c ../core/netpayload.c ../core/netstealth.c ../core/filexfer.c ../core/echo.c
 BUILD ?= build
 
 PF := ../picofox
@@ -56,8 +56,18 @@ $(BUILD)/clock_test: clock_test.c ../core/clock.c ../core/clock.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -I../core -o $@ clock_test.c ../core/clock.c
 
-check: $(BUILD)/core_dump $(BUILD)/host_sim $(BUILD)/console_sim $(BUILD)/si5351_sim $(BUILD)/player_sim $(BUILD)/netcfg_dump $(BUILD)/clock_test fuzz
+$(BUILD)/netserve_test: netserve_test.c ../core/netserve.c ../core/*.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -I../core -o $@ netserve_test.c ../core/netserve.c
+
+$(BUILD)/netfeat_test: netfeat_test.c ../core/netcfg.c ../core/netfeat.c ../core/netpayload.c ../core/netstealth.c ../core/morse.c ../core/report.c ../core/json.c ../core/*.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -I../core -o $@ netfeat_test.c ../core/netcfg.c ../core/netfeat.c ../core/netpayload.c ../core/netstealth.c ../core/morse.c ../core/report.c ../core/json.c -lm
+
+check: $(BUILD)/core_dump $(BUILD)/host_sim $(BUILD)/console_sim $(BUILD)/si5351_sim $(BUILD)/player_sim $(BUILD)/netcfg_dump $(BUILD)/clock_test $(BUILD)/netfeat_test $(BUILD)/netserve_test fuzz
 	$(BUILD)/clock_test
+	$(BUILD)/netfeat_test
+	$(BUILD)/netserve_test
 	python3 parity.py --bin $(BUILD)/core_dump
 	python3 netcfg_parity.py --bin $(BUILD)/netcfg_dump
 	python3 sim.py --bin $(BUILD)/host_sim
@@ -71,6 +81,6 @@ clean:
 .PHONY: all check clean fuzz
 
 # core/netcfg (the network foxes' validator) on the host; netcfg_parity.py compares it with foxlib/netcfg.py
-$(BUILD)/netcfg_dump: netcfg_dump.c ../core/netcfg.c ../core/report.c ../core/json.c ../core/*.h
+$(BUILD)/netcfg_dump: netcfg_dump.c ../core/netcfg.c ../core/netfeat.c ../core/report.c ../core/json.c ../core/*.h
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -o $@ netcfg_dump.c ../core/netcfg.c ../core/report.c ../core/json.c -lm
+	$(CC) $(CFLAGS) -o $@ netcfg_dump.c ../core/netcfg.c ../core/netfeat.c ../core/report.c ../core/json.c -lm

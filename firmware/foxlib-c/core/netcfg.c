@@ -91,9 +91,11 @@ bool net_cfg_load_defaults(net_cfg_t *cfg, const json_doc *d, int root) {
     scopy(cfg->fleet.event, sizeof cfg->fleet.event, json_str(d, json_get(d, f, "event")));
     scopy(cfg->fleet.notes, sizeof cfg->fleet.notes, json_str(d, json_get(d, f, "notes")));
     int num = json_get(d, f, "number"); cfg->fleet.number_set = num >= 0 && json_is_int(d, num); cfg->fleet.number = json_int(d, num, 0);
-    int cp = json_get(d, root, "checkpoint");
-    cfg->checkpoint.enabled = json_bool(d, json_get(d, cp, "enabled"), false);
-    cfg->checkpoint.portal = json_bool(d, json_get(d, json_get(d, cp, "portal"), "enabled"), false);
+    net_feat_defaults(cfg);     /* FEATURE_DEFAULTS, then whatever the (trusted) defaults document carries */
+    static const char *const secs[] = { "payload", "checkpoint", "sense", "stealth" };
+    for (int i = 0; i < 4; i++) { int sec = json_get(d, root, secs[i]); if (sec >= 0 && json_is(d, sec, J_OBJ)) net_feat_parse(cfg, d, sec, secs[i], RADIO_UNKNOWN, NULL); }
+    cfg->features_present.payload = cfg->payload.enabled; cfg->features_present.checkpoint = cfg->checkpoint.enabled;
+    cfg->features_present.sense = cfg->sense.enabled; cfg->features_present.stealth = cfg->stealth.enabled;
     return true;
 }
 
@@ -214,16 +216,16 @@ static void validate_schedule(net_cfg_t *cfg, const json_doc *d, int u, cfg_repo
     if ((k = json_get(d, s, "sleep")) >= 0) { const char *v = json_str(d, k); if (v && (!strcmp(v, "off") || !strcmp(v, "deep"))) cfg->schedule.deep = !strcmp(v, "deep"); else cfg_report_bad(rep, "schedule.sleep", "off|deep"); }
 }
 
-static void validate_features(net_cfg_t *cfg, const json_doc *d, int u, cfg_report_t *rep) {
-    /* netcfg.py validates each section in full; this firmware does not run them yet, so a section that is present is
-     * reported as such (partial) and the fox runs without it. The parity test skips cases that carry one. */
+static void validate_features(net_cfg_t *cfg, const json_doc *d, int u, unsigned radios, cfg_report_t *rep) {
+    /* the four contest sections, validated and run (netfeat.c). The parity test still skips cases that carry one. */
     static const char *const secs[] = { "payload", "checkpoint", "sense", "stealth" };
-    bool *flags[] = { &cfg->features_present.payload, &cfg->features_present.checkpoint, &cfg->features_present.sense, &cfg->features_present.stealth };
     for (int i = 0; i < 4; i++) {
         int k = json_get(d, u, secs[i]); if (k < 0) continue;
         if (!json_is(d, k, J_OBJ)) { cfg_report_bad(rep, secs[i], "object"); continue; }
-        if (json_bool(d, json_get(d, k, "enabled"), false)) { *flags[i] = true; cfg_report_bad(rep, secs[i], "not in this firmware"); }
+        net_feat_parse(cfg, d, k, secs[i], radios, rep);
     }
+    cfg->features_present.payload = cfg->payload.enabled; cfg->features_present.checkpoint = cfg->checkpoint.enabled;
+    cfg->features_present.sense = cfg->sense.enabled; cfg->features_present.stealth = cfg->stealth.enabled;
 }
 
 static void validate_led_fleet(net_cfg_t *cfg, const json_doc *d, int u, cfg_report_t *rep) {
@@ -256,7 +258,7 @@ void net_cfg_apply_user(net_cfg_t *cfg, const net_cfg_t *defaults, const json_do
     validate_net(cfg, d, root, radios, rep);
     validate_id(cfg, d, root, rep);
     validate_schedule(cfg, d, root, rep);
-    validate_features(cfg, d, root, rep);
+    validate_features(cfg, d, root, radios, rep);
     if (cfg->checkpoint.enabled && cfg->checkpoint.portal && cfg->schedule.deep) {   /* netcfg.py: the page refuses the same way */
         cfg_report_bad(rep, "schedule.sleep", "deep sleep would drop a hunter mid-page; off"); cfg->schedule.deep = false;
     }

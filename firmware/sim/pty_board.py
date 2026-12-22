@@ -150,7 +150,7 @@ class ConsoleBoard:
             return "FOX template=%s/1.0.0 foxlib=c-0.1.14 board=picofox-foxlibc uid=e66138528b4c1234 cfg=ok radio=ok id=%s freq=146.5650 mode=fm\n" % (cfg.get("template", "?"), "set" if call and "N0CALL" not in call else "unset")
         kind = (cfg.get("net") or {}).get("kind", "wifi-ap")
         # a feature section the C firmware has not built (payload, checkpoint, ...) is reported partial and dropped, as the real one does
-        unbuilt = [k for k in ("payload", "checkpoint", "stealth", "sense", "vary", "modes") if (cfg.get(k) or {}).get("enabled")]
+        unbuilt = []   # the four contest sections run in C since 0.1.24: nothing is partial
         st = "partial(%s)" % ",".join(unbuilt) if unbuilt else "ok"
         lines = "FOX template=%s/1.0.1 foxlib=c-0.1.14 board=%s uid=0123456789abcdef cfg=%s radio=ok id=%s freq=none net=%s name=\"%s\" mac=F2:B0:00:00:00:01 clock=%s mem=180000\n" % (
             cfg.get("template", "?"), self.board, st, "set" if call and "N0CALL" not in call else "unset", kind, call, getattr(self, "clock", None) or "unset")

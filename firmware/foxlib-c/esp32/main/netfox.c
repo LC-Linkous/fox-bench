@@ -2,7 +2,11 @@
  * netfox.c -- see netfox.h. The three kinds the CircuitPython foxes have: wifi-ap (wifi-beacon, and the checkpoint's
  * radio side without its portal), wifi-probe (a station with the configured MAC that keeps looking for the fox's own
  * name: the probe requests are what a sniffer sees) and ble (ble.c: the same iBeacon-layout advertisement, the name in
- * the scan response). The contest sections are parsed and reported `partial` until their turn. */
+ * the scan response). Each wake is planned first (plan_wake: the kind, name, MAC, channel and power this cycle --
+ * netmodes, netpayload, netstealth and netvary in that order, as foxlib's hook list), then the radio comes up with the
+ * plan; while up, the decoys, the payload's frame interleave, the probe-SSID rotation and the power slots tick. The
+ * checkpoint section (serve.c) opens the sign-in page and captive DNS on an access-point wake and ends the day at
+ * stop_at; the sense section (sense.c) listens before each wake and may skip it. */
 #include "netfox.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +25,11 @@
 #include "filexfer.h"
 #include "clock.h"
 #include "ble.h"
+#include "netpayload.h"
+#include "netstealth.h"
+#include "serve.h"
+#include "sense.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -51,8 +60,30 @@ static bool clock_rc;            /* the clock was carried through a deep sleep o
 static uint32_t probe_next;      /* wifi-probe: when the next round of probe requests goes out */
 static int probe_rounds;
 #define PROBE_ROUND_MS 2000      /* netradio.py's keep(seconds=2): one failing join attempt after another */
-static enum { HOLD, WAKE, SLEEP, BENCH } state = HOLD;
+#define DECOY_HOLD_MS 3000       /* netstealth.DECOY_HOLD_S */
+static enum { HOLD, ARMED, WAKE, SLEEP, BENCH } state = HOLD;
+
+/* ---- this wake's plan (plan_wake), and the running state of the features while up */
+typedef struct { net_kind_t kind; char name[NET_MAX_NAME + 1]; char mac[18]; bool have_mac; int channel; double power; } wake_t;
+static wake_t W;                 /* the fox */
+static wake_t W2; static bool up2; static const char *w2_tag = "";   /* the second radio: the split clue's other half, or the checkpoint's BLE service beside a Wi-Fi fox */
+static uint8_t uid_bytes[6];
+static char boot_mac[18];        /* stealth.rotate_mac per-boot: drawn once */
+static bool started;             /* the silent start (stealth.start) is over */
+RTC_DATA_ATTR static uint8_t started_mark;   /* ... and it stays over through a deep sleep (alarm.sleep_memory[0] on CircuitPython) */
+#define STARTED_MARK 0xF0
+static int sg_identity = -1; static bool said_no_clock;
+static int wake_s_cycle, sleep_s_cycle;      /* this cycle's lengths after duty jitter */
+static char decoy_names[NET_MAX_DECOYS + 1][NET_MAX_NAME + 1]; static int n_decoy_names, decoy_i; static uint32_t decoy_next;
+static uint8_t frames[3][31]; static int frame_len[3]; static bool frame_is_tlm[3]; static int n_frames, frame_i; static uint32_t frame_next, adv_count;
+static int ssid_i; static uint32_t ssid_next;        /* net.probe_ssids with probe_ssid_s: the next name inside the wake */
+static int power_slot; static uint32_t power_next;   /* stealth.variable_power per slot */
+static uint32_t armed_led_next; static bool armed_led_on;
+static bool done; static bool said_no_clock_stop;   /* checkpoint.stop_at reached: radio off until a power cycle or a reload */
+static const char *our_names[NET_MAX_NAMES + NET_MAX_DECOYS + NET_MAX_IDENTITIES + NET_MAX_PROBE_SSIDS + 4]; static int n_our_names;
+static bool skipped;                                /* this wake is spent silent (sense: crowd, relay) */
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+static int64_t clock_now_2000(void);
 
 static void template_version_lookup(const char *id) {
     /* TEMPLATE_VERSIONS: "ble-beacon=1.0.1,wifi-beacon=1.0.1,..." from the catalog at build time (template_versions.h) */
@@ -61,9 +92,9 @@ static void template_version_lookup(const char *id) {
     strcpy(template_version, "?");
 }
 
-/* ---- the radio (wifi-ap, wifi-probe) */
+/* ---- the radio: wifi-ap, wifi-probe (esp_wifi) and ble (ble.c), each brought up with a wake_t */
 static bool kind_built(net_kind_t k) { return k == NET_WIFI_AP || k == NET_WIFI_PROBE || k == NET_BLE; }
-static wifi_interface_t iface(void) { return have_cfg && CFG.net.kind == NET_WIFI_PROBE ? WIFI_IF_STA : WIFI_IF_AP; }
+static wifi_interface_t iface_of(net_kind_t k) { return k == NET_WIFI_PROBE ? WIFI_IF_STA : WIFI_IF_AP; }
 static bool wifi_init_once(void) {
     if (wifi_inited) return true;
     esp_netif_init(); esp_event_loop_create_default(); esp_netif_create_default_wifi_ap(); esp_netif_create_default_wifi_sta();
@@ -74,56 +105,218 @@ static bool wifi_init_once(void) {
     wifi_inited = true; return true;
 }
 static void mac_text(char *out, int n, const uint8_t mac[6]) { snprintf(out, (size_t)n, "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]); }
-/* One round of probe requests: a directed active scan for the fox's own name over every channel. The driver sends a
+static const char *q(const char *name, char *buf, int n) { if (strchr(name, ' ')) { snprintf(buf, (size_t)n, "\"%s\"", name); return buf; } return name; }
+/* One round of probe requests: a directed active scan for the name sought over every channel. The driver sends a
  * probe request carrying that SSID from the station's MAC on each channel and stops; nothing answers, nothing is
  * joined, and the next round starts PROBE_ROUND_MS later while the fox is awake. Results are dropped unread. */
 static void probe_round(void) {
     wifi_scan_config_t sc = { 0 };
-    sc.ssid = (uint8_t *)net_cfg_name_on_air(&CFG); sc.show_hidden = true; sc.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+    sc.ssid = (uint8_t *)W.name; sc.show_hidden = true; sc.scan_type = WIFI_SCAN_TYPE_ACTIVE;
     sc.scan_time.active.min = 0; sc.scan_time.active.max = 60;
     esp_wifi_clear_ap_list();
     if (esp_wifi_scan_start(&sc, false) == ESP_OK) probe_rounds++;     /* ESP_ERR_WIFI_STATE: the last round is still going; next poll */
     probe_next = now_ms() + PROBE_ROUND_MS;
 }
+static void ap_config(const wake_t *w, const char *ssid) {
+    wifi_config_t wc = { 0 };
+    strncpy((char *)wc.ap.ssid, ssid, sizeof wc.ap.ssid - 1); wc.ap.ssid_len = strlen((char *)wc.ap.ssid);
+    if (CFG.net.kind == NET_WIFI_AP && CFG.net.psk[0]) { strncpy((char *)wc.ap.password, CFG.net.psk, sizeof wc.ap.password - 1); wc.ap.authmode = WIFI_AUTH_WPA2_PSK; } else wc.ap.authmode = WIFI_AUTH_OPEN;
+    wc.ap.channel = (uint8_t)w->channel; wc.ap.max_connection = (uint8_t)(CFG.net.max_clients > 0 ? CFG.net.max_clients : 1); wc.ap.ssid_hidden = CFG.net.kind == NET_WIFI_AP && CFG.net.hidden ? 1 : 0;
+    esp_wifi_set_config(WIFI_IF_AP, &wc);
+}
+static void wifi_power(double dbm) { int8_t qq = (int8_t)(dbm * 4); if (qq < 8) qq = 8; if (qq > 84) qq = 84; esp_wifi_set_max_tx_power(qq); }
+/* bring a plan on the air; `up` is the caller's flag (the fox, or the split clue's second radio) */
+static bool radio_up_w(const wake_t *w, const char *tag) {
+    if (!kind_built(w->kind)) return false;
+    uint8_t mac[6]; bool want_mac = w->have_mac && net_parse_mac(w->mac, mac);
+    int secs = (int)((phase_until - now_ms()) / 1000);
+    if (w->kind == NET_BLE) {   /* the Wi-Fi driver is never started for a BLE-only fox: its RAM stays free (the C3's reason) */
+        if (!ble_up(&CFG, mac, want_mac, w->name, frames[0], frame_len[0], w->power)) return false;
+        con_printf("%sble up: %s (%s) for %d s\r\n", tag, w->name, ble_addr_text(), secs);
+        return true;
+    }
+    if (!wifi_init_once()) return false;
+    esp_wifi_stop();
+    esp_wifi_set_mode(w->kind == NET_WIFI_AP ? WIFI_MODE_APSTA : WIFI_MODE_STA);   /* APSTA: the AP, with STA idle so `scan` works; STA: no AP comes up beside a probing station */
+    if (want_mac && esp_wifi_set_mac(iface_of(w->kind), mac) != ESP_OK) con_printf("  note: the chip refused MAC %s, on the air with its own\r\n", w->mac);
+    if (w->kind == NET_WIFI_AP) ap_config(w, w->name);
+    if (esp_wifi_start() != ESP_OK) return false;
+    wifi_power(w->power);
+    char m[18]; esp_wifi_get_mac(iface_of(w->kind), mac); mac_text(m, sizeof m, mac);
+    con_printf("%s%s up: %s (%s) for %d s\r\n", tag, net_kind_name(w->kind), w->name, m, secs);
+    if (w->kind == NET_WIFI_PROBE) { probe_rounds = 0; probe_round(); }
+    return true;
+}
+static void radio_down_w(const wake_t *w) {
+    if (w->kind == NET_BLE) { ble_down(); return; }
+    if (w->kind == NET_WIFI_PROBE) { esp_wifi_scan_stop(); if (probe_rounds) con_printf("wifi-probe: %d round(s) of probe requests\r\n", probe_rounds); probe_rounds = 0; }
+    esp_wifi_stop();
+}
 static void radio_up(void) {
     if (up) return;
-    if (!kind_built(CFG.net.kind)) return;
-    const char *name = net_cfg_name_on_air(&CFG);
-    uint8_t mac[6]; bool want_mac = net_parse_mac(CFG.net.mac, mac);
-    if (CFG.net.kind == NET_BLE) {   /* the Wi-Fi driver is never started for a BLE fox: its RAM stays free (the C3's reason) */
-        if (!ble_up(&CFG, mac, want_mac, name)) { radio_status = "failed"; return; }
-        up = true; radio_status = "ok"; led_set(CFG.led.enabled);
-        con_printf("ble up: %s (%s) for %d s\r\n", name, ble_addr_text(), (int)((phase_until - now_ms()) / 1000));
-        return;
-    }
-    if (!wifi_init_once()) { radio_status = "failed"; return; }
-    esp_wifi_stop();
-    esp_wifi_set_mode(CFG.net.kind == NET_WIFI_AP ? WIFI_MODE_APSTA : WIFI_MODE_STA);   /* APSTA: the AP, with STA idle so `scan` works; STA: no AP comes up beside a probing station */
-    if (want_mac && esp_wifi_set_mac(iface(), mac) != ESP_OK) con_printf("  note: the chip refused MAC %s, on the air with its own\r\n", CFG.net.mac);
-    if (CFG.net.kind == NET_WIFI_AP) {
-        wifi_config_t wc = { 0 };
-        strncpy((char *)wc.ap.ssid, name, sizeof wc.ap.ssid - 1); wc.ap.ssid_len = strlen((char *)wc.ap.ssid);
-        if (CFG.net.psk[0]) { strncpy((char *)wc.ap.password, CFG.net.psk, sizeof wc.ap.password - 1); wc.ap.authmode = WIFI_AUTH_WPA2_PSK; } else wc.ap.authmode = WIFI_AUTH_OPEN;
-        wc.ap.channel = (uint8_t)CFG.net.channel; wc.ap.max_connection = (uint8_t)CFG.net.max_clients; wc.ap.ssid_hidden = CFG.net.hidden ? 1 : 0;
-        if (esp_wifi_set_config(WIFI_IF_AP, &wc) != ESP_OK) { radio_status = "failed"; return; }
-    }
-    if (esp_wifi_start() != ESP_OK) { radio_status = "failed"; return; }
-    int8_t q = (int8_t)(CFG.net.tx_power_dbm * 4); if (q < 8) q = 8; if (q > 84) q = 84;
-    esp_wifi_set_max_tx_power(q);
+    if (!radio_up_w(&W, "")) { radio_status = "failed"; return; }
     up = true; radio_status = "ok"; led_set(CFG.led.enabled);
-    char m[18]; esp_wifi_get_mac(iface(), mac); mac_text(m, sizeof m, mac);
-    con_printf("%s up: %s (%s) for %d s\r\n", net_kind_name(CFG.net.kind), name, m, (int)((phase_until - now_ms()) / 1000));
-    if (CFG.net.kind == NET_WIFI_PROBE) { probe_rounds = 0; probe_round(); }
+    if (W2.kind != W.kind && W2.name[0]) {   /* the split clue: the other radio with the other half */
+        char b[40];
+        if (radio_up_w(&W2, w2_tag)) up2 = true; else con_printf("%ssecond radio failed (%s)\r\n", w2_tag, q(W2.name, b, sizeof b));
+    }
 }
 static void radio_down(void) {
+    serve_portal_close();
+    if (up2) { radio_down_w(&W2); up2 = false; }
     if (!up) return;
-    if (CFG.net.kind == NET_BLE) { ble_down(); up = false; led_set(false); return; }
-    if (CFG.net.kind == NET_WIFI_PROBE) { esp_wifi_scan_stop(); if (probe_rounds) con_printf("wifi-probe: %d round(s) of probe requests\r\n", probe_rounds); }
-    esp_wifi_stop(); up = false; led_set(false);
+    if (CFG.sense.enabled) sense_after_down();
+    radio_down_w(&W); up = false; led_set(false);
 }
 static void mac_on_air(char *out, int n) {
-    if (have_cfg && CFG.net.kind == NET_BLE) { snprintf(out, (size_t)n, "%s", ble_addr_text()); return; }
-    uint8_t mac[6] = { 0 }; if (wifi_inited) esp_wifi_get_mac(iface(), mac); mac_text(out, n, mac);
+    net_kind_t k = have_cfg ? W.kind : NET_WIFI_AP;
+    if (k == NET_BLE) { snprintf(out, (size_t)n, "%s", ble_addr_text()); return; }
+    uint8_t mac[6] = { 0 }; if (wifi_inited) esp_wifi_get_mac(iface_of(k), mac); mac_text(out, n, mac);
+}
+
+/* ---- the plan for a wake: netmodes -> netvary.channel -> netstealth -> netvary -> netpayload, as foxlib orders its hooks */
+static bool needs_wifi(void) {
+    if (!have_cfg) return false;
+    if (CFG.net.kind != NET_BLE) return true;
+    if (CFG.sense.enabled && (CFG.sense.relay.enabled || CFG.sense.honeypot.enabled)) return true;
+    for (int i = 0; i < CFG.stealth.n_modes; i++) if (CFG.stealth.enabled && CFG.stealth.modes[i] != NET_BLE) return true;
+    return CFG.payload.enabled && CFG.payload.split_wifi[0] && CFG.payload.split_ble[0] && !(CFG.stealth.enabled && CFG.stealth.ble_only);
+}
+static bool needs_ble(void) {
+    if (!have_cfg) return false;
+    if (CFG.net.kind == NET_BLE) return true;
+    if (CFG.checkpoint.enabled && CFG.checkpoint.ble) return true;
+    if (CFG.sense.enabled && (CFG.sense.tags.enabled || CFG.sense.crowd.enabled)) return true;
+    for (int i = 0; i < CFG.stealth.n_modes; i++) if (CFG.stealth.enabled && CFG.stealth.modes[i] == NET_BLE) return true;
+    return CFG.payload.enabled && CFG.payload.split_wifi[0] && CFG.payload.split_ble[0];
+}
+static void build_frames(const wake_t *w) {
+    n_frames = 0; frame_i = 0;
+    frame_len[0] = payload_ibeacon_frame(&CFG, frames[0]); frame_is_tlm[0] = false; n_frames = 1;
+    if (w->kind != NET_BLE || !CFG.payload.enabled) return;
+    if (CFG.payload.url[0]) {
+        int n = payload_eddystone_url_frame(CFG.payload.url, (int)w->power, frames[n_frames]);
+        if (n) { frame_len[n_frames] = n; frame_is_tlm[n_frames] = false; n_frames++; } else con_puts("payload: Eddystone URL does not fit in 17 bytes; not sent\r\n");
+    }
+    if (CFG.payload.tlm) { frame_is_tlm[n_frames] = true; frame_len[n_frames] = 0; n_frames++; }
+    frame_next = now_ms() + (uint32_t)CFG.payload.interleave_ms;
+    if (n_frames > 1) con_printf("payload: %d BLE frames, every %d ms\r\n", n_frames, CFG.payload.interleave_ms);
+}
+static int tlm_frame(uint8_t out[31]) {
+    const typeof(CFG.payload.tlm_data) *d = &CFG.payload.tlm_data;
+    return payload_eddystone_tlm_frame(d->has_batt ? d->batt_mv : 0, d->has_temp, d->temp_c, d->has_count ? d->count : adv_count,
+                                       d->has_uptime ? d->uptime_s : (double)esp_timer_get_time() / 1e6, out);
+}
+static void collect_our_names(void) {
+    n_our_names = 0;
+    #define ADD(x) do { if ((x)[0] && n_our_names < (int)(sizeof our_names / sizeof our_names[0])) our_names[n_our_names++] = (x); } while (0)
+    ADD(W.name); ADD(CFG.net.ssid); ADD(CFG.net.name);
+    for (int i = 0; i < CFG.net.n_probe_ssids; i++) ADD(CFG.net.probe_ssids[i]);
+    if (CFG.payload.enabled) for (int i = 0; i < CFG.payload.n_names; i++) ADD(CFG.payload.names[i]);
+    if (CFG.stealth.enabled) { for (int i = 0; i < CFG.stealth.n_decoys; i++) ADD(CFG.stealth.decoys[i]); if (CFG.stealth.sg) for (int i = 0; i < CFG.stealth.sg_n; i++) ADD(CFG.stealth.sg_ids[i].name); }
+    #undef ADD
+}
+static void plan_wake(int cycle) {
+    char b[40]; const bool st = CFG.stealth.enabled, pl = CFG.payload.enabled;
+    memset(&W, 0, sizeof W); memset(&W2, 0, sizeof W2);
+    /* netmodes: the kind this wake */
+    W.kind = CFG.net.kind;
+    if (st && CFG.stealth.n_modes >= 2) {
+        int k = stealth_mode_pick(uid_bytes, 6, cycle, CFG.stealth.n_modes, CFG.stealth.modes_random);
+        W.kind = CFG.stealth.modes[k];
+        if (CFG.stealth.ble_only && W.kind != NET_BLE) W.kind = NET_BLE;
+        con_printf("mode this cycle %s\r\n", net_kind_name(W.kind));
+    }
+    strncpy(W.name, net_cfg_name_on_air(&CFG), NET_MAX_NAME); W.name[NET_MAX_NAME] = 0;
+    strncpy(W.mac, CFG.net.mac, 17); W.mac[17] = 0; W.have_mac = net_parse_mac(W.mac, (uint8_t[6]){0});
+    W.channel = CFG.net.channel > 0 ? CFG.net.channel : 1; W.power = CFG.net.tx_power_dbm;
+    if (W.kind == NET_BLE && CFG.net.kind != NET_BLE) W.power = 0;                  /* netmodes.NET_FILL for a kind the net section is not */
+    if (W.kind != NET_BLE && CFG.net.kind == NET_BLE) { W.power = 13; W.channel = 6; }
+    /* netvary: the channel */
+    if (W.kind == NET_WIFI_AP && CFG.net.n_channels) { W.channel = CFG.net.channels[stealth_channel_pick(uid_bytes, 6, cycle, CFG.net.n_channels)]; con_printf("channel this cycle %d\r\n", W.channel); }
+    /* netpayload: the name (rotate / morse-name), then netstealth may draw instead */
+    static char scratch[33];
+    const char *pn = payload_name_for(&CFG, cycle, W.name, scratch);
+    if (strcmp(pn, W.name)) { strncpy(W.name, pn, NET_MAX_NAME); con_printf("payload: name this cycle %s\r\n", q(W.name, b, sizeof b)); }
+    if (st) {
+        if (CFG.stealth.rotate_mac == ROTATE_PER_CYCLE) { stealth_mac_for_cycle(uid_bytes, 6, cycle, W.mac); W.have_mac = true; con_printf("stealth: mac this cycle %s\r\n", W.mac); }
+        else if (CFG.stealth.rotate_mac == ROTATE_PER_BOOT) {
+            if (!boot_mac[0]) { stealth_rng_t r; stealth_rng_init(&r, uid_bytes, 6, 7); stealth_random_mac(&r, boot_mac); }
+            strcpy(W.mac, boot_mac); W.have_mac = true; con_printf("stealth: mac this cycle %s\r\n", W.mac);
+        }
+        if (CFG.stealth.rotate_name && pl && CFG.payload.kind == PAYLOAD_ROTATE && CFG.payload.n_names) {
+            const char *pick = CFG.payload.names[stealth_name_pick(uid_bytes, 6, cycle, CFG.payload.n_names)];
+            if (strcmp(pick, W.name)) { strncpy(W.name, pick, NET_MAX_NAME); con_printf("stealth: name this cycle %s\r\n", q(W.name, b, sizeof b)); }
+        }
+        if (CFG.stealth.duty_jitter_s) {
+            int dw, ds; stealth_jitter(uid_bytes, 6, cycle, CFG.stealth.duty_jitter_s, &dw, &ds);
+            wake_s_cycle = CFG.schedule.wake_s + dw > 1 ? CFG.schedule.wake_s + dw : 1; sleep_s_cycle = CFG.schedule.sleep_s + ds > 0 ? CFG.schedule.sleep_s + ds : 0;
+            con_printf("stealth: this cycle wake %d s, sleep %d s\r\n", wake_s_cycle, sleep_s_cycle);
+        }
+        if (CFG.stealth.sg) {
+            int64_t t = netfox_clock_is_set() ? clock_now_2000() : -1;
+            int k = stealth_shell_game_identity(&CFG, t);
+            if (t < 0 && !said_no_clock) { said_no_clock = true; con_printf("shell game: the board clock is unset; keeping seat %d's identity\r\n", CFG.stealth.sg_index); }
+            strncpy(W.name, CFG.stealth.sg_ids[k].name, NET_MAX_NAME);
+            if (CFG.stealth.sg_ids[k].mac[0]) { strcpy(W.mac, CFG.stealth.sg_ids[k].mac); W.have_mac = true; }
+            if (k != sg_identity) { sg_identity = k; con_printf("shell game: identity %d of %d, %s %s\r\n", k + 1, CFG.stealth.sg_n, q(W.name, b, sizeof b), CFG.stealth.sg_ids[k].mac); }
+        }
+    }
+    /* decoys: the access point walks through [name] + decoys while up */
+    n_decoy_names = 0;
+    if (st && CFG.stealth.n_decoys && W.kind == NET_WIFI_AP) {
+        strcpy(decoy_names[0], W.name); for (int i = 0; i < CFG.stealth.n_decoys; i++) strcpy(decoy_names[i + 1], CFG.stealth.decoys[i]);
+        n_decoy_names = CFG.stealth.n_decoys + 1; decoy_i = 0; decoy_next = now_ms() + DECOY_HOLD_MS;
+    }
+    /* netvary: the name a probing station seeks, and the power */
+    ssid_i = 0; ssid_next = 0;
+    if (W.kind == NET_WIFI_PROBE && CFG.net.n_probe_ssids) {
+        if (CFG.net.probe_ssid_s > 0) ssid_next = now_ms() + (uint32_t)CFG.net.probe_ssid_s * 1000; else ssid_i = stealth_probe_ssid_pick(uid_bytes, 6, cycle, CFG.net.n_probe_ssids);
+        strncpy(W.name, CFG.net.probe_ssids[ssid_i], NET_MAX_NAME); con_printf("probing for %s\r\n", q(W.name, b, sizeof b));
+    }
+    power_slot = 0; power_next = 0;
+    if (st && CFG.stealth.vp) {
+        W.power = stealth_power_pick(uid_bytes, 6, cycle, 0, W.kind, CFG.stealth.vp_min, CFG.stealth.vp_max, CFG.net.tx_power_dbm);
+        con_printf("tx power this cycle %g dBm\r\n", W.power);
+        if (CFG.stealth.vp_slot) power_next = now_ms() + (uint32_t)CFG.stealth.vp_slot_s * 1000;
+    }
+    /* netpayload: the BLE frames, and the split clue's second radio */
+    adv_count = 0; build_frames(&W);
+    if (pl && CFG.payload.split_wifi[0] && CFG.payload.split_ble[0]) {
+        w2_tag = "payload: split clue on "; W2 = W; W2.kind = W.kind == NET_BLE ? NET_WIFI_AP : NET_BLE;
+        strncpy(W2.name, W2.kind == NET_BLE ? CFG.payload.split_ble : CFG.payload.split_wifi, NET_MAX_NAME);
+        W2.power = W2.kind == NET_BLE ? 0 : 13; if (W2.kind == NET_WIFI_AP) W2.channel = 1;
+        if (st && CFG.stealth.ble_only && W2.kind != NET_BLE) { W2.kind = W.kind; W2.name[0] = 0; con_puts("stealth: BLE only; the split clue's Wi-Fi half is dropped\r\n"); }
+    }
+    if (CFG.checkpoint.enabled && CFG.checkpoint.ble && W.kind != NET_BLE && !W2.name[0]) {   /* the service rides on a BLE beacon beside a Wi-Fi fox */
+        w2_tag = "checkpoint: BLE service on "; W2 = W; W2.kind = NET_BLE; W2.power = 0;
+    }
+}
+/* while up: the decoy walk, the frame interleave, the next probe name, the next power slot, the portal, the honeypot */
+static uint32_t slow_tick_next;
+static void tick_features(uint32_t t) {
+    if (!up) return;
+    if (CFG.checkpoint.enabled && (serve_portal_is_open() || ble_service_wanted())) serve_tick(cycle_n, CFG.checkpoint.log);
+    if ((int32_t)(t - slow_tick_next) >= 0) { slow_tick_next = t + 500; if (CFG.sense.enabled) sense_while_up(cycle_n, W.kind, W.name); }
+    if (n_decoy_names >= 2 && W.kind == NET_WIFI_AP && (int32_t)(t - decoy_next) >= 0) {
+        decoy_next = t + DECOY_HOLD_MS; decoy_i = (decoy_i + 1) % n_decoy_names; ap_config(&W, decoy_names[decoy_i]);
+    }
+    if (n_frames >= 2 && W.kind == NET_BLE && (int32_t)(t - frame_next) >= 0) {
+        frame_next = t + (uint32_t)CFG.payload.interleave_ms; frame_i = (frame_i + 1) % n_frames; adv_count++;
+        uint8_t tmp[31]; const uint8_t *f = frames[frame_i]; int n = frame_len[frame_i];
+        if (frame_is_tlm[frame_i]) { n = tlm_frame(tmp); f = tmp; }
+        if (!ble_set_adv(f, n)) con_puts("payload: frame switch failed\r\n");
+    }
+    if (ssid_next && W.kind == NET_WIFI_PROBE && (int32_t)(t - ssid_next) >= 0) {
+        char b[40]; ssid_next = t + (uint32_t)CFG.net.probe_ssid_s * 1000; ssid_i = (ssid_i + 1) % CFG.net.n_probe_ssids;
+        strncpy(W.name, CFG.net.probe_ssids[ssid_i], NET_MAX_NAME); con_printf("probing for %s\r\n", q(W.name, b, sizeof b));   /* the next round seeks this one */
+    }
+    if (power_next && (int32_t)(t - power_next) >= 0) {
+        power_next = t + (uint32_t)CFG.stealth.vp_slot_s * 1000; power_slot++;
+        W.power = stealth_power_pick(uid_bytes, 6, cycle_n, power_slot, W.kind, CFG.stealth.vp_min, CFG.stealth.vp_max, CFG.net.tx_power_dbm);
+        if (W.kind == NET_BLE) ble_set_power(W.power); else wifi_power(W.power);
+        con_printf("tx power now %g dBm\r\n", W.power);
+    }
 }
 
 /* ---- configuration */
@@ -146,7 +339,12 @@ static bool load(void) {
     template_version_lookup(CFG.template_id);
     /* radio= in the banner is the radio's state, as on the CircuitPython foxes: ok once the Wi-Fi driver is up, whatever
      * the schedule does next (the first C3 session printed "skipped" for a fox that was on the air a second later) */
-    radio_status = (CFG.net.kind == NET_BLE ? ble_init_once() : wifi_init_once()) ? "ok" : "failed";
+    serve_init(&CFG, uid); sense_init(&CFG); done = false; said_no_clock_stop = false;
+    if (CFG.checkpoint.enabled && CFG.checkpoint.ble && !ble_service_setup(CFG.checkpoint.service_uuid, CFG.checkpoint.ble_code)) {
+        con_puts("checkpoint: the BLE service needs a fresh host: restarting\r\n"); con_flush(); vTaskDelay(pdMS_TO_TICKS(50)); esp_restart();
+    }
+    bool ok = true; if (needs_wifi()) ok = wifi_init_once() && ok; if (needs_ble()) ok = ble_init_once() && ok;
+    radio_status = ok ? "ok" : "failed";
     id_ok = net_cfg_id_ok(&CFG);
     have_cfg = true;
     return true;
@@ -183,18 +381,62 @@ void netfox_print_banner(void) {
     if (REP.fatal[0]) con_printf("** fatal: %s -- staying silent **\r\n", REP.fatal);
     else if (!id_ok) con_puts("** callsign not set: staying silent **\r\n");
     if (have_cfg && !kind_built(CFG.net.kind)) con_printf("  note: %s is not in this firmware yet: the fox stays silent\r\n", net_kind_name(CFG.net.kind));
+    if (have_cfg && CFG.checkpoint.enabled && CFG.checkpoint.portal && CFG.net.kind != NET_WIFI_AP && !(CFG.stealth.enabled && CFG.stealth.n_modes)) con_puts("checkpoint: the sign-in page needs an access point (net.kind=wifi-ap); not served\r\n");
+    if (have_cfg && CFG.checkpoint.enabled && CFG.checkpoint.ble && ble_service_wanted()) con_printf("checkpoint: BLE service %s (code %s)\r\n", CFG.checkpoint.service_uuid, CFG.checkpoint.ble_code[0] ? CFG.checkpoint.ble_code : "-");
 }
 
+static void begin_wake(uint32_t t) {
+    wake_s_cycle = CFG.schedule.wake_s; sleep_s_cycle = CFG.schedule.sleep_s; skipped = false;
+    /* checkpoint.stop_at: the 'done' state at a wall-clock time (first, as check_stop is first in before_up) */
+    if (CFG.checkpoint.enabled && CFG.checkpoint.stop_at[0]) {
+        int64_t at;
+        if (!netfox_clock_is_set()) { if (!said_no_clock_stop) { said_no_clock_stop = true; con_printf("checkpoint: stop_at %s but the board clock is unset; not stopping on time\r\n", CFG.checkpoint.stop_at); } }
+        else if (clock_parse(CFG.checkpoint.stop_at, &at) && clock_now_2000() >= at) {
+            done = true; state = HOLD; resume_at = 0; led_set(false);
+            con_printf("done: %s reached (stop_at) -- radio off until a power cycle or a reload\r\n", CFG.checkpoint.stop_at);
+            return;
+        }
+    }
+    con_printf("cycle %d\r\n", cycle_n);
+    plan_wake(cycle_n);
+    state = WAKE; phase_until = t + (uint32_t)wake_s_cycle * 1000;
+    if (CFG.sense.enabled) {
+        collect_our_names();
+        const char *why = sense_before_up(cycle_n, W.kind, W.channel, our_names, n_our_names);
+        if (why) { skipped = true; con_printf("cycle %d skipped: %s\r\n", cycle_n, why); return; }   /* a silent wake: the schedule goes on */
+    }
+    radio_up();
+    if (up && CFG.checkpoint.enabled && CFG.checkpoint.portal && W.kind == NET_WIFI_AP) serve_portal_open(cycle_n);
+}
 static void start_cycle(void) {
-    cycle_n = 0; state = HOLD;
+    cycle_n = 0; state = HOLD; sg_identity = -1;
     if (!have_cfg || REP.fatal[0]) { radio_status = "skipped"; return; }      /* nothing to run */
     if (!id_ok || !kind_built(CFG.net.kind)) return;                           /* silent on purpose (no callsign; a kind not built yet): the banner's notes say so, the radio is fine */
-    state = WAKE; phase_until = now_ms() + (uint32_t)CFG.schedule.wake_s * 1000;
-    con_printf("cycle %d\r\n", cycle_n); radio_up();
+    /* the silent start (stealth.start): after_s from power-on, or until a wall-clock time; remembered through a deep sleep */
+    if (CFG.stealth.enabled && !started && (CFG.stealth.start_after_s > 0 || CFG.stealth.start_at[0])) {
+        if (esp_reset_reason() == ESP_RST_DEEPSLEEP && started_mark == STARTED_MARK) { con_puts("stealth: already started before this deep sleep\r\n"); started = true; }
+        else {
+            uint32_t t = now_ms(); phase_until = t;
+            if (CFG.stealth.start_after_s > 0) { con_printf("stealth: silent for %d s\r\n", CFG.stealth.start_after_s); phase_until = t + (uint32_t)CFG.stealth.start_after_s * 1000; }
+            if (CFG.stealth.start_at[0]) {
+                char now[32]; netfox_clock_text(now, sizeof now); int64_t at;
+                if (!netfox_clock_is_set() || !clock_parse(CFG.stealth.start_at, &at)) con_printf("stealth: start.at %s but the board clock is %s; starting now\r\n", CFG.stealth.start_at, netfox_clock_is_set() ? "unreadable" : "unset");
+                else con_printf("stealth: silent until %s (clock %s)\r\n", CFG.stealth.start_at, now);
+            }
+            state = ARMED; armed_led_next = t; return;
+        }
+    }
+    begin_wake(now_ms());
+}
+static bool armed_over(uint32_t t) {
+    if ((int32_t)(t - phase_until) < 0) return false;
+    if (CFG.stealth.start_at[0] && netfox_clock_is_set()) { int64_t at; if (clock_parse(CFG.stealth.start_at, &at) && clock_now_2000() < at) return false; }
+    return true;
 }
 
 void netfox_init(void) {
     uint8_t mac[6]; esp_read_mac(mac, ESP_MAC_WIFI_STA); snprintf(uid, sizeof uid, "%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    memcpy(uid_bytes, mac, 6);   /* microcontroller.cpu.uid on a CircuitPython ESP32: the base MAC, which is the STA MAC -- the stealth draws seed from it */
     clock_rc = esp_reset_reason() == ESP_RST_DEEPSLEEP && netfox_clock_is_set();   /* the time came through the sleep on the RC oscillator: the banner says so */
     esp_log_level_set("wifi", ESP_LOG_ERROR);   /* the driver's W lines every wake (rate tables, AGC, "11ax ... changed to 11N" on the C6/C5) are not faults; errors still print */
     led_init(NULL);
@@ -210,8 +452,8 @@ void netfox_reload(const char *why) {
     /* A fox that changes radio family keeps the old driver's RAM: the Wi-Fi driver once started is never given back,
      * and the BLE host has no cheap teardown. On the C3 that left 320 bytes for NimBLE (0.1.21). A restart is the
      * clean reload -- the banner comes after it the same way, and the clock survives a software reset. */
-    bool wifi_kind = have_cfg && (CFG.net.kind == NET_WIFI_AP || CFG.net.kind == NET_WIFI_PROBE), ble_kind = have_cfg && CFG.net.kind == NET_BLE;
-    if ((ble_kind && had_wifi) || (wifi_kind && had_ble)) { con_puts("the radio family changed: restarting with only the new one loaded\r\n"); vTaskDelay(pdMS_TO_TICKS(50)); esp_restart(); }
+    started = false; boot_mac[0] = 0; said_no_clock = false;
+    if ((had_wifi && !needs_wifi()) || (had_ble && !needs_ble())) { con_puts("the radio family changed: restarting with only the new one loaded\r\n"); vTaskDelay(pdMS_TO_TICKS(50)); esp_restart(); }
     netfox_print_banner(); start_cycle();
 }
 void netfox_schedule_reload(uint32_t in_ms) { reload_at = now_ms() + in_ms; }
@@ -219,29 +461,34 @@ void netfox_schedule_reload(uint32_t in_ms) { reload_at = now_ms() + in_ms; }
 void netfox_poll(void) {
     uint32_t t = now_ms();
     if (reload_at && (int32_t)(t - reload_at) >= 0 && !con_file_busy()) { reload_at = 0; netfox_reload("console"); return; }   /* a put holds the file buffer: next poll */
-    if (up && CFG.net.kind == NET_WIFI_PROBE && (int32_t)(t - probe_next) >= 0) probe_round();
+    if (up && W.kind == NET_WIFI_PROBE && (int32_t)(t - probe_next) >= 0) probe_round();
+    if (state == WAKE) tick_features(t);
     switch (state) {
+    case ARMED:
+        if (armed_over(t)) { con_puts("stealth: starting\r\n"); started = true; started_mark = STARTED_MARK; led_set(false); begin_wake(t); break; }
+        if ((int32_t)(t - armed_led_next) >= 0) { armed_led_next = t + 500; armed_led_on = !armed_led_on; led_set(CFG.led.enabled && armed_led_on); }   /* the "armed" blink */
+        break;
     case WAKE:
         if ((int32_t)(t - phase_until) >= 0) {
             radio_down();
-            if (CFG.schedule.sleep_s == 0) { cycle_n++; phase_until = t + (uint32_t)CFG.schedule.wake_s * 1000; con_printf("cycle %d\r\n", cycle_n); radio_up(); break; }
-            if (CFG.schedule.deep) { con_printf("sleep: deep for %d s%s\r\n", CFG.schedule.sleep_s, netfox_clock_is_set() ? " (the clock runs on the RC oscillator: 0.1-1 %% drift)" : ""); con_flush(); esp_deep_sleep((uint64_t)CFG.schedule.sleep_s * 1000000ULL); }
-            state = SLEEP; phase_until = t + (uint32_t)CFG.schedule.sleep_s * 1000;
+            if (sleep_s_cycle == 0) { cycle_n++; begin_wake(t); break; }
+            if (CFG.schedule.deep) { started_mark = started ? STARTED_MARK : 0; con_printf("sleep: deep for %d s%s\r\n", sleep_s_cycle, netfox_clock_is_set() ? " (the clock runs on the RC oscillator: 0.1-1 %% drift)" : ""); con_flush(); esp_deep_sleep((uint64_t)sleep_s_cycle * 1000000ULL); }
+            state = SLEEP; phase_until = t + (uint32_t)sleep_s_cycle * 1000;
         }
         break;
     case SLEEP:
-        if ((int32_t)(t - phase_until) >= 0) { cycle_n++; state = WAKE; phase_until = t + (uint32_t)CFG.schedule.wake_s * 1000; con_printf("cycle %d\r\n", cycle_n); radio_up(); }
+        if ((int32_t)(t - phase_until) >= 0) { cycle_n++; begin_wake(t); }
         break;
     case BENCH:
         if ((int32_t)(t - bench_until) >= 0) {
             radio_down();
             char m[18]; mac_on_air(m, sizeof m);
-            con_printf("ok %s %s (%s) for %.1f s\r\nok\r\n", net_kind_name(CFG.net.kind), net_cfg_name_on_air(&CFG), m, (double)bench_len_s);
+            con_printf("ok %s %s (%s) for %.1f s\r\nok\r\n", net_kind_name(W.kind), W.name, m, (double)bench_len_s);
             state = HOLD; resume_at = t + 1000;
         }
         break;
     case HOLD:
-        if (resume_at && (int32_t)(t - resume_at) >= 0) { resume_at = 0; start_cycle(); }
+        if (!done && resume_at && (int32_t)(t - resume_at) >= 0) { resume_at = 0; start_cycle(); }
         break;
     }
 }
@@ -251,19 +498,19 @@ bool netfox_bench_key(uint32_t ms) {
     if (!have_cfg || REP.fatal[0]) return false;
     if (!kind_built(CFG.net.kind)) { con_puts("err: this kind is not in this firmware yet\r\n"); return true; }
     radio_down(); state = BENCH; bench_len_s = ms / 1000.0f; bench_until = now_ms() + ms; phase_until = bench_until;
-    radio_up();
+    plan_wake(cycle_n); radio_up();
     if (!up) { state = HOLD; resume_at = now_ms() + 1000; con_puts("err: radio did not start\r\n"); return true; }
     return true;
 }
 bool netfox_bench_scan(void) {
-    if (have_cfg && CFG.net.kind == NET_BLE) {   /* the beacon pauses for the scan and comes back with its own address */
-        bool r = ble_scan(); uint8_t mac[6]; bool want = net_parse_mac(CFG.net.mac, mac);
-        if (up && !ble_is_up()) ble_up(&CFG, mac, want, net_cfg_name_on_air(&CFG));
+    if (have_cfg && (up ? W.kind : CFG.net.kind) == NET_BLE) {   /* the beacon pauses for the scan and comes back with its own address */
+        bool r = ble_scan(); uint8_t mac[6]; bool want = W.have_mac && net_parse_mac(W.mac, mac);
+        if (up && !ble_is_up()) { if (!n_frames) build_frames(&W); ble_up(&CFG, mac, want, W.name, frames[0], frame_len[0], W.power); }
         return r;
     }
     if (!wifi_init_once()) return false;
     if (!up) { esp_wifi_set_mode(WIFI_MODE_STA); esp_wifi_start(); }   /* STA alone: a scan from a fox that is down puts no AP on the air (radio_up() sets the mode again) */
-    else if (CFG.net.kind == NET_WIFI_PROBE) esp_wifi_scan_stop();      /* a probe round in flight would refuse a second scan */
+    else if (W.kind == NET_WIFI_PROBE) esp_wifi_scan_stop();            /* a probe round in flight would refuse a second scan */
     wifi_scan_config_t sc = { 0 };
     if (esp_wifi_scan_start(&sc, true) != ESP_OK) { if (!up) esp_wifi_stop(); return false; }
     uint16_t n = 12; wifi_ap_record_t recs[12];
@@ -284,3 +531,4 @@ const cfg_report_t *netfox_report(void) { return &REP; }
 const char *netfox_uid(void) { return uid; }
 const char *netfox_radio_status(void) { return radio_status; }
 bool netfox_on_air(void) { return up; }
+bool netfox_done(void) { return done; }

@@ -33,7 +33,7 @@ the page's Run diagnostics or `tools/hw_smoke.py`, before the next starts.
 |---|---|---|
 | `wifi-probe`, `ble-beacon`, `puzzle-beacon`, `checkpoint` | `wifi-probe` built in 0.1.19, `ble-beacon` in 0.1.21 (a `puzzle-beacon` boots as a plain beacon until step 4); the `checkpoint` AP comes up without its portal | `esp32/main/netfox.c`, `ble.c` |
 | `payload`, `stealth` sections | built in 0.1.23 (`core/netfeat.c`, `netpayload.c`, `netstealth.c`; the glue in `netfox.c`) | — |
-| `checkpoint`, `sense` sections | `cfg=partial(section)`; the fox runs plain | `core/netcfg.c` `validate_features` |
+| `checkpoint`, `sense` sections | built in 0.1.24 (`core/netserve.c`, `esp32/main/serve.c`, `sense.c`) | — |
 | deep sleep (`schedule.sleep: "deep"`) | implemented (`esp_deep_sleep`), never run on a bench — the console vanishes while asleep | `netfox.c` |
 | a clock | built in 0.1.20: console `clock`, set by the page and `hw_smoke.py` at deploy, `clock=` in the banner (`(rc)` after a deep sleep) | `netfox.c`, `core/clock.c` |
 
@@ -160,8 +160,8 @@ for all four, a row from the page's Run diagnostics or `hw_smoke.py`,
 | **3** | NimBLE `ble-beacon` — on the C6 first, then the same release on the C3 to read its heap; `scan` learns BLE; PSRAM on for the S3 and C5 while the `sdkconfig`s are open — *built, 0.1.21; `ble-beacon` on the air on all four 2026-12-22, PSRAM confirmed on the S3 and C5* | a phone sees the name; `key` with the BLE MAC; the C3's `mem=` with Wi-Fi off and with the AP up | M |
 | **4** | `payload` in `core/` → `puzzle-beacon`; host test against `netpayload.py`'s frames — *built, 0.1.23* | a phone's beacon scanner shows the iBeacon / Eddystone frames; name rotation in the banner | M |
 | **5** | `stealth` in `core/` (chooser, start, modes, shell game, `ble_only`) with netvary and netmodes; host test against the Python draws — *built, 0.1.23* | the sheet's per-wake plan matches the banner's `wifi-ap up: <name> (<mac>) ch<n>` lines over five wakes; the shell game across two boards | M–L |
-| **6** | `sense` (relay, honeypot joins + probes, tags, crowd); `NearLog` in `core/` | relay: two boards, one waits for the other; honeypot: the laptop joins and probes, `near.csv` read back; tags: a phone advertising `HUNT-…` | M |
-| **7** | `checkpoint`: portal + DNS + `finds.csv` + `stop_at`; then the BLE service | `hw_smoke.py --checkpoint` (the host joins the AP, GET, POST, the `finds.csv` row — runbook step 26a); step 25 for the service | L |
+| **6** | `sense` (relay, honeypot joins + probes, tags, crowd); `NearLog` in `core/` — *built, 0.1.24* | relay: two boards, one waits for the other; honeypot: the laptop joins and probes, `near.csv` read back; tags: a phone advertising `HUNT-…` | M |
+| **7** | `checkpoint`: portal + DNS + `finds.csv` + `stop_at`; then the BLE service — *built, 0.1.24* | `hw_smoke.py --checkpoint` (the host joins the AP, GET, POST, the `finds.csv` row — runbook step 26a); step 25 for the service | L |
 | **8** | deep sleep session; the C3's final subset written into its catalog entry | timer wake, USB back, state back; the C3 row says what it runs | S (no code expected) |
 
 Rough totals: ~1,900 lines of C, of which ~1,000 in `core/` with host

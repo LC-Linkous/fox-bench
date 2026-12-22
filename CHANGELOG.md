@@ -14,6 +14,50 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### foxlib-c 0.1.24 — checkpoint and sense on the C foxes (plan steps 6 and 7)
+
+- The `checkpoint` section runs in C: the sign-in page on port 80
+  (`esp_http_server`; every path answered, so a phone's captive-portal
+  probe lands on it), the callsign form, captive DNS on port 53,
+  `finds.csv` with its cap and header, `stop_at` (the `done` state until a
+  power cycle or a reload), and the BLE service — a connectable
+  advertisement carrying the service UUID, the code to read, a callsign to
+  write; beside a Wi-Fi fox it rides on a second BLE beacon. The page, the
+  HTTP reply, the DNS answer and the log rows are `netcheckpoint.py`'s byte
+  for byte (`core/netserve.c`, `tests/netserve_test.c`).
+- The `sense` section runs in C: hunter tags and the crowd count from one
+  BLE scan before each wake, the relay's Wi-Fi scan for the other fox
+  (`up` / `down` / `toggle`), the honeypot's join log while the access
+  point is up and its probe-request listen before the wake on the wake's
+  channel — promiscuous mode, which every ESP32 has — into `near.csv`
+  (addresses stay in RAM). A vetoed wake is spent silent:
+  `cycle N skipped: crowd` / `relay: waiting for …`.
+- `cfg=` no longer says `partial` for any section: the C firmware runs the
+  whole network-fox contract. `pty_board.py` agrees. `fs.c` gains append
+  and a line count for the logs.
+
+### foxlib-c 0.1.23 — payload and stealth on the C foxes (plan steps 4 and 5)
+
+- The `payload` section runs in C: rotating names and the Morse of a word
+  as the name, iBeacon major/minor as a code, Eddystone-URL and -TLM frames
+  interleaved with the beacon's at `interleave_ms`, and a split clue on
+  the other radio (`core/netpayload.c`; the frames are byte for byte
+  `netpayload.py`'s, checked in `tests/netfeat_test.c`). A `puzzle-beacon`
+  is a puzzle beacon now.
+- The `stealth` section runs in C, with netvary and netmodes: MAC rotation
+  per cycle or per boot, names drawn at random, duty jitter, the silent
+  start (after N s, or at a clock time; remembered through a deep sleep),
+  decoy SSIDs walked every 3 s, BLE-only, variable power per wake or per
+  slot, a channel per wake, probe SSIDs per wake or rotating inside it,
+  mode rotation (access point / probing station / BLE beacon per wake) and
+  the shell game (`core/netstealth.c`). Every draw seeds from the chip's
+  MAC and the cycle as the Python `Rng` does, so a C fox and a CircuitPython
+  fox with the same config make the same choices.
+- `netfox.c` plans each wake first — kind, name, MAC, channel, power — and
+  brings the radio up with the plan; `ble.c` takes the frame from the
+  caller and can swap it or change power while advertising. `cfg=` says
+  `partial` only for `checkpoint` and `sense` now; `pty_board.py` agrees.
+
 ### `wifi-probe` in C on the air; the recorder scrubs console file bodies
 
 - The XIAO ESP32C6 ran `wifi-probe` on the C firmware with the sniffer

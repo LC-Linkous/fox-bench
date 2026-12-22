@@ -41,3 +41,15 @@ int fs_list(char *out, size_t cap) {
     closedir(d);
     return n;
 }
+
+bool fs_append(const char *name, const void *data, size_t n) {
+    FILE *f = fopen(path(name), "ab"); if (!f) { err = "open for append"; return false; }
+    bool ok = fwrite(data, 1, n, f) == n; fclose(f); return ok;
+}
+long fs_count_lines(const char *name) {
+    FILE *f = fopen(path(name), "rb"); if (!f) return -1;
+    long n = 0; int c, last = '\n';
+    while ((c = fgetc(f)) != EOF) { if (c == '\n' && last != '\n') n++; last = c; }
+    if (last != '\n') n++;
+    fclose(f); return n;
+}

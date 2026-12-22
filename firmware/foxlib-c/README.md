@@ -24,7 +24,7 @@ VERSION      firmware version (the banner's foxlib=c-<version>)
 | target | hardware | status |
 |---|---|---|
 | `picofox-foxlibc` | AI6YM PicoFox rev 2/3 (`hardware/picofox.json`, `docs/picofox.md`) | stable: on the air on a rev 3 board since October 2026 (keying, 8 kHz FM, live reload, console bench, firmware swap both ways); attenuator dB/step not yet metered |
-| `esp32c3-foxlibc` | Seeed XIAO ESP32-C3 (`hardware/seeed_xiao_esp32c3.json`) | experimental: `wifi-beacon` on the air 2026-12-22 (0.1.18, deployed from the page, SSID and the configured MAC seen); `ble-beacon` on the air 2026-12-22 (0.1.22, 36 KB free with the beacon up, seen on a phone); `wifi-probe` (0.1.19) built, first sniffer session pending; the checkpoint portal and the contest sections are accepted and reported `partial` |
+| `esp32c3-foxlibc` | Seeed XIAO ESP32-C3 (`hardware/seeed_xiao_esp32c3.json`) | experimental: `wifi-beacon` on the air 2026-12-22 (0.1.18, deployed from the page, SSID and the configured MAC seen); `ble-beacon` on the air 2026-12-22 (0.1.22, 36 KB free with the beacon up, seen on a phone); `wifi-probe` (0.1.19) built, first sniffer session pending; `puzzle-beacon` and the stealth features built in 0.1.23, the checkpoint portal / BLE service and `sense` in 0.1.24 (36 KB free with a plain beacon up: the portal beside BLE is the open question here) |
 | `esp32c6-foxlibc`, `esp32s3-foxlibc` | Seeed XIAO ESP32C6 / S3 | experimental: the same source built per chip by CI (`idf.py set-target`); `wifi-beacon` (0.1.18) and `ble-beacon` (0.1.21, the S3 with its 8 MB PSRAM as heap) on the air 2026-12-22, and `wifi-probe` on the C6 (21 probe requests heard by the sniffer board); their user LED is driven |
 | `esp32c5-foxlibc` | Seeed XIAO ESP32C5 | experimental: built on ESP-IDF 5.5 (the production v1.0 silicon; a 5.4 image loops at boot on it); `wifi-beacon` (0.1.18) and `ble-beacon` (0.1.21, 8 MB PSRAM as heap: 8.4 MB free) on the air 2026-12-22; 5 GHz heard in its scan |
 
@@ -143,10 +143,36 @@ One application, four images: `esp32/` is built once per chip by CI's
   non-connectable, at the configured interval and power — from a static
   random address that is the configured MAC with its two top bits set; a
   BLE fox never starts the Wi-Fi driver, and its `scan` is a 3 s passive
-  BLE scan (`-dBm name address`). The contest sections (`payload`,
-  `stealth`, `sense`, `checkpoint`) are still reported `partial`: a
-  `puzzle-beacon` boots as a plain beacon. The order of the rest is
-  `docs/foxlib-c-esp32-plan.md`. Per-target `sdkconfig.defaults.<chip>`:
+  BLE scan (`-dBm name address`).
+- **Payload and stealth** (0.1.23; `core/netpayload.c`, `core/netstealth.c`,
+  `core/netfeat.c` for the sections' parsing, the glue in `netfox.c`): the
+  `payload` section as `netpayload.py` — rotating names, the Morse of a
+  word as the name, iBeacon major/minor as a code, Eddystone-URL and -TLM
+  frames interleaved with the beacon's, a split clue on the other radio —
+  and the `stealth` section with `netvary.py` and `netmodes.py` — MAC and
+  name rotation, duty jitter, a silent start (after N s or at a clock
+  time, remembered through a deep sleep), decoy SSIDs, BLE-only, variable
+  power per wake or slot, a channel per wake, probe SSIDs per wake or
+  inside it, mode rotation (AP / probe / BLE per wake) and the shell game.
+  Every random draw seeds from the chip's MAC and the cycle exactly as the
+  Python `Rng` does, so a C fox and a CircuitPython fox with the same
+  config make the same choices (`tests/netfeat_test.c` holds the Python
+  values). Each wake is planned first (kind, name, MAC, channel, power)
+  and the radio comes up with the plan.
+- **Checkpoint and sense** (0.1.24; `core/netserve.c` for the protocol
+  pieces, `esp32/main/serve.c` and `sense.c` for the glue): the sign-in page
+  on port 80 (`esp_http_server`, every path answered so a phone's
+  captive-portal probe lands on it) with the callsign form, captive DNS on
+  port 53, `finds.csv`, `stop_at` (the `done` state), and the BLE service
+  (a connectable advertisement carrying the service UUID; the code to read,
+  a callsign to write — beside a Wi-Fi fox it rides on a second BLE
+  beacon); hunter tags and the crowd count from one BLE scan before each
+  wake, the relay's Wi-Fi scan for the other fox (`up` / `down` / `toggle`),
+  the honeypot's join log and — on every ESP32, the IDF has promiscuous
+  mode — its probe-request listen on the wake's channel, into `near.csv`
+  (no addresses written, as on CircuitPython). A wake the sense section
+  vetoes is spent silent (`cycle N skipped: …`). Nothing is `partial` any
+  more: `cfg=ok` means the whole contract. Per-target `sdkconfig.defaults.<chip>`:
   the C3's Wi-Fi buffers trimmed, the S3's and C5's PSRAM on as heap.
 - **Console** (`esp32/main/console.c`): `help status key <s> scan health
   clock files put get rm reload stop uid version reboot`; `clock

@@ -20,6 +20,7 @@ const cfg_report_t *netfox_report(void);
 const char *netfox_uid(void);
 const char *netfox_radio_status(void);           /* ok | unsupported | failed | skipped */
 bool netfox_on_air(void);
+bool netfox_done(void);                          /* checkpoint.stop_at reached: radio off until a power cycle or a reload */
 
 /* bench (console): the cycle pauses, the action runs, the cycle resumes a second later */
 bool netfox_bench_key(uint32_t ms);              /* radio up for ms; prints foxlib's key line, then the console prints ok */

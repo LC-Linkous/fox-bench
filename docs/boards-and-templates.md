@@ -69,7 +69,7 @@ The PicoFox rows under fox-bench firmware other than `morse-songs` and
 | `wifi-probe` | Wi-Fi 2.4 | a station probing for chosen SSIDs, so a sniffer sees the name and MAC | — | **yes** | **yes** | **yes** | — | **yes** on the C6; built on the C3/S3 | yes (0.1.19, not yet run) |
 | `ble-beacon` | BLE | an advertiser with the callsign or a chosen name as the device name | **yes** | **yes** | **yes** | **yes** | **yes** | **yes** | **yes** |
 | `puzzle-beacon` | BLE | `ble-beacon` with the payload section on: rotating names, iBeacon codes, Eddystone frames | **yes** | **yes** | **yes** | **yes** | **yes** | yes (0.1.23, not yet run) | yes (0.1.23, not yet run) |
-| `checkpoint` | Wi-Fi 2.4 | an open access point serving a sign-in page with a code, keeping a find log | — | **yes** | **yes** | **yes** | — | *(silent)* — the AP comes up, the portal does not | *(silent)* |
+| `checkpoint` | Wi-Fi 2.4 | an open access point serving a sign-in page with a code, keeping a find log | — | **yes** | **yes** | **yes** | — | yes (0.1.24, not yet run) | yes (0.1.24, not yet run) |
 
 ## 3. Payloads: what a fox transmits, per board
 
@@ -87,7 +87,7 @@ templates carry theirs in the `payload` section (phase B of
 | iBeacon major/minor as a code, Eddystone-URL / -TLM frames, interleaved | BLE | `esp32c3`, `esp32c6`, `esp32c5`, `esp32s3`, `nrf52840` |
 | a split clue (half on Wi-Fi, half on BLE) | Wi-Fi **and** BLE | `esp32c6`, `esp32c5`, `esp32s3` |
 | a sign-in page with a code and a find log (`checkpoint.portal`) | Wi-Fi | `esp32c6`, `esp32c5`, `esp32s3` (the `checkpoint` template) |
-| a connectable BLE service with a code (`checkpoint.ble`) | BLE | the ESP32 targets (runbook step 25); in the contract and the firmware, no bench row yet |
+| a connectable BLE service with a code (`checkpoint.ble`) | BLE | the ESP32 targets (runbook step 25), CircuitPython and C (0.1.24); no bench row yet |
 
 ## 4. Contest features: what each board can be asked to do
 
@@ -95,8 +95,8 @@ The `stealth` and `sense` sections of a network fox (phases C, E′, G, H of
 the plan), on the Payload tab. The page offers each knob only when the
 board's radios allow it (`js/ui/net.js`, `js/model/netschema.js`); the
 firmware refuses the rest. All of these run in **foxlib** (CircuitPython);
-**foxlib-c** on the ESP32s runs the `stealth` rows since 0.1.23 (not yet
-benched) and reports the `sense` and `checkpoint` ones `partial`.
+**foxlib-c** on the ESP32s runs all of them since 0.1.24 (the `stealth`
+rows from 0.1.23); none benched yet.
 
 | feature | section | needs | ESP32 C6 / C5 / S3 | ESP32-C3 bare (BLE only) | nRF52840 |
 |---|---|---|---|---|---|
@@ -134,9 +134,9 @@ table and the 2026-12-22 sessions:
 | `ble-beacon` (0.1.21) | **on the air** | **on the air** | **on the air** | **on the air** |
 | `wifi-probe` (0.1.19) | built | **on the air** (21 probes sniffed) | built | built |
 | `puzzle-beacon`'s payload, the stealth features (0.1.23) | built, not yet run | built, not yet run | built, not yet run | built, not yet run |
-| `checkpoint` portal, `sense` | accepted, silent | accepted, silent | accepted, silent | accepted, silent |
+| `checkpoint` portal + BLE service, `sense` (0.1.24) | built, not yet run (portal beside BLE: to measure) | built, not yet run | built, not yet run | built, not yet run |
 | `payload`, `stealth` | built (0.1.23) | built | built | built |
-| `checkpoint`, `sense` | accepted, reported `partial(...)` | same | same | same |
+| `checkpoint`, `sense` | built (0.1.24) | built | built | built |
 | free heap, Wi-Fi AP up (0.1.18) | ~71 KB | ~175 KB | ~60 KB (before PSRAM) | ~133 KB (before PSRAM) |
 | free heap, BLE beacon up (0.1.21/22) | ~36 KB | ~125 KB | ~8.4 MB (PSRAM on) | ~8.4 MB (PSRAM on) |
 | console | USB-Serial-JTAG: `fox.json` over `put`, banner, `health`, `scan`, `key`, `reload`; deep sleep takes the console away (not offered yet) | same | same | same |
