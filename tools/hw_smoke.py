@@ -299,8 +299,12 @@ class Sniffer:
         self.s = serial.Serial(port, 115200, timeout=0.05)
         self.buf = b""
         self.hello = None
+        # code.py says hello once, at boot: a soft reboot (Ctrl-C, Ctrl-D over the REPL) gets a fresh one and a clean
+        # start, instead of hoping the board happened to boot in the last 3 s
+        try: self.s.write(b"\x03\x03"); time.sleep(0.3); self.s.write(b"\x04")
+        except serial.SerialException: pass
         t0 = time.monotonic()
-        while time.monotonic() - t0 < 3 and not self.hello:
+        while time.monotonic() - t0 < 8 and not self.hello:
             for o in self._lines():
                 if o.get("t") == "hello": self.hello = o
         self.s.reset_input_buffer(); self.buf = b""
@@ -913,7 +917,7 @@ class Run:
         self.sniffer = None
         if a.sniffer:
             self.sniffer = Sniffer(a.sniffer)
-            print("sniffer on %s: %s" % (a.sniffer, "hello %s" % self.sniffer.hello if self.sniffer.hello else "no hello line in 3 s (is tools/sniffer/code.py running?)"))
+            print("sniffer on %s: %s" % (a.sniffer, "hello %s" % self.sniffer.hello if self.sniffer.hello else "no hello line in 8 s after a soft reboot (is tools/sniffer/code.py on this board? tools/sniffer/put.py puts it there)"))
         self.host = (ReplayHost(a.host_from) if a.host_from else HostWifi(a.wifi, self.recording)) if (a.payload or a.checkpoint) else None
         if self.host: print("host Wi-Fi: %s (%s)" % (self.host.iface, ", ".join(f for f, on in (("--payload", a.payload), ("--checkpoint", a.checkpoint)) if on)))
         self.r = self.open_link(pick_port(a.port))

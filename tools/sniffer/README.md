@@ -24,8 +24,11 @@ the tool. Either:
 - **Thonny**: Tools → Options → Interpreter → *CircuitPython (generic)*,
   pick the sniffer board's port, open `tools/sniffer/code.py`, File → Save
   as… → *CircuitPython device* → `code.py`.
-- **From the bench script's REPL helper**, in Python:
-  `from tools.hw_smoke import Repl; r = Repl('/dev/ttyACM1'); r.interrupt(); r.write_file('code.py', open('tools/sniffer/code.py','rb').read()); r.reboot_and_capture(until=rb'"role":"sniffer"')`
+- **`python3 tools/sniffer/put.py /dev/ttyACM1`** (Windows: `python
+  tools\sniffer\put.py COM25`), from the repository root: writes `code.py`,
+  reboots the board and waits for the hello line. "no REPL prompt" means the
+  port is not a CircuitPython board (a XIAO on fox-bench's C firmware shows
+  no `CIRCUITPY` drive; the sniffer board must).
 
 The board needs no foxlib and no `fox.json`. Any CircuitPython build for
 the ESP32 family with `wifi.Monitor` (8.1 and later) will do; the one the

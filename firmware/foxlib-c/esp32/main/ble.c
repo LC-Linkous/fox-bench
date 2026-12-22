@@ -90,6 +90,7 @@ bool ble_up(const net_cfg_t *cfg, const uint8_t mac[6], bool have_mac, const cha
 }
 void ble_down(void) { if (!advertising) return; ble_gap_adv_stop(); advertising = false; }
 bool ble_is_up(void) { return advertising; }
+bool ble_started(void) { return started; }
 
 /* ---- scan: passive, 3 s, the strongest dozen distinct addresses */
 #define SCAN_MAX 12

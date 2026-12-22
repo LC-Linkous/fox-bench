@@ -73,6 +73,7 @@ What has been on a bench (`docs/hardware-log.md` has the rows; `python3 tools/be
 | `flasher/` | CircuitPython / ESP32 flashing component (esptool-js bundled; Apache-2.0, licensed separately) |
 | `docs/boards-and-templates.md` | what runs where: the boards, each template, payload and contest feature against each board, and what the C firmware runs on the ESP32s |
 | `docs/build-and-flash.md` | the pipeline in diagrams: the three families, how a template becomes files on a board, which foxlib files go, source vs `.mpy`, what CI builds on every push and what is pinned where |
+| `docs/validating-a-fox.md` | the tester's page: firmware on, deploy, Run diagnostics, the sniffer for `wifi-probe`, the row — Linux and Windows commands, what each step prints |
 | `docs/bench-runbook.md` | the one page for the bench: the queue as commands, what each should print, the network-fox tick-list, a new board's first session, how recordings and diagnostics reports become rows and CI tests |
 | `docs/picofox.md` | the PicoFox: its hardware from the schematic (what foxlib-c is written against) and what its vendor firmware reads and does |
 | `docs/network-fox-payloads-plan.md` | plan for contest payloads on the network foxes: puzzles, checkpoint portal, sensing, stealth |

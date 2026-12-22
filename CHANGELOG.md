@@ -14,6 +14,23 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 
 ## Unreleased
 
+### foxlib-c 0.1.22 — a reload that changes radio family restarts; the sniffer's hello
+
+- A console fox that `reload`s from a Wi-Fi kind to `ble` (or back)
+  restarts the chip instead of reloading in place: the Wi-Fi driver once
+  started never gives its RAM back and the BLE host has no cheap teardown,
+  so on the C3 the first `ble-beacon` deploy over a `wifi-beacon` boot
+  found 320 bytes free and `radio=failed` (0.1.21). The banner follows the
+  restart as it followed the reload; the clock survives it.
+- `hw_smoke.py --sniffer` soft-reboots the sniffer board when it opens the
+  port, so the hello line is fresh instead of missed; `tools/sniffer/put.py`
+  puts `code.py` on the sniffer board (the one-liner it replaces did not
+  survive Windows shells).
+- `docs/validating-a-fox.md`: the tester's procedure for one board —
+  firmware on, deploy, Run diagnostics, what to look for on the air, the
+  sniffer, the row — with Linux and Windows commands and what each step
+  prints; what is not a failure.
+
 ### Page 0.18.44 + foxlib-c 0.1.21 — BLE on the C foxes
 
 - The third kind: `ble` on NimBLE (`esp32/main/ble.c`). The advertisement is
