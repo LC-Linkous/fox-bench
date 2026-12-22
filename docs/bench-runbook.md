@@ -48,6 +48,9 @@ decides something in code or in the catalog. Write the answers into
 | Q15 | Where does the bare ESP32-C3 hang when a network template starts? | **Answered 2026-11-19** with the boot trace: `init: ble workflow switched off (free 46704)` was the last line, then the port dropped (a reset). The next step is `import wifi` → `esp_wifi_init`, which could not get its RAM: the Python heap had grown into it (121 kB free at the prompt, 46 kB when `NetFox` started, because `foxlib/__init__.py` imported the whole FM stack on the way to `netfox`). Fixed in foxlib 1.10.7 (FM imports lazy, `wifi`/`_bleio` imported first). The hang was a reboot loop: the crash → safe mode → `safemode.py` reset → crash again, 50 × 5 s; safemode.py now stops after 3 crashes | re-test wifi-beacon on the C3 with 1.10.7 (trace on): the banner, then the four templates |
 | Q13 | Which BLE powers does the nRF52840 take? | ble-beacon at 9 dBm on the Nano 33 BLE: `note: this chip has no 9 dBm BLE step; advertising at 8 dBm` and the beacon is on the air | the BLE power steps the page offers per chip |
 
+The short procedure for one board, with the Windows commands, is
+`docs/validating-a-fox.md`; this page is the long one.
+
 ## Time on the boards: what to expect from `clock=`
 
 The page sets the board clock at deploy (*Set the board clock* on the
@@ -256,8 +259,7 @@ the fox on ACM0, the sniffer on ACM1. Put the sniffer on first (its `code.py`
 is not a template, so not from the page):
 
 ```
-python3 -c "from tools.hw_smoke import Repl; r = Repl('/dev/ttyACM1'); r.interrupt(); \
-  r.write_file('code.py', open('tools/sniffer/code.py','rb').read()); print(r.reboot_and_capture(until=rb'\"role\":\"sniffer\"'))"
+python3 tools/sniffer/put.py /dev/ttyACM1          # Windows: python tools\sniffer\put.py COM25
 ```
 
 Expected: the `{"t":"hello","role":"sniffer",…}` line. If instead the boot log
