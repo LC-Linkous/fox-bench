@@ -30,6 +30,12 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 - The Board tab's firmware tag ("this site builds 0.1.18 — update from the
   firmware card") no longer runs off the Connection card: badges wrap
   inside the key/value grid.
+- Docs: `docs/boards-and-templates.md` is new — every board against every
+  template, payload and contest feature, and what the C firmware runs on
+  each ESP32, read off the catalog. `docs/build-and-flash.md` gains the
+  ESP32 images and the `esp32` job; the runbook's §1a is the page sequence
+  that ran on 2026-12-22; the foxlib-c README's targets table and
+  `LICENSES.md` (an ESP-IDF row) catch up.
 
 ### Page 0.18.40 — the C5's image is accepted
 

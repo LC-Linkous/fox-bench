@@ -23,6 +23,7 @@ three licences can coexist in one repository.
 | esptool-js 0.7.0 (Espressif) | `flasher/` | Apache-2.0 | `flasher/vendor/esptool-js/`, `flasher/NOTICE` |
 | FatFs R0.16 (ChaN) | `firmware/foxlib-c/` | FatFs licence (BSD-1-clause style) | `firmware/foxlib-c/third_party/fatfs/LICENSE.txt` |
 | Raspberry Pi Pico SDK 2.1.x and TinyUSB | linked into the foxlib-c UF2, not in this repository | BSD-3-Clause / MIT | `firmware/foxlib-c/NOTICE` |
+| ESP-IDF 5.4 / 5.5 (Espressif), with its FreeRTOS, lwIP, SPIFFS and Wi-Fi libraries | linked into the foxlib-c ESP32 images (`foxbench-esp32*.bin`), not in this repository | Apache-2.0 (components under their own permissive licences, listed in the IDF tree) | `firmware/foxlib-c/NOTICE` |
 | CircuitPython | runs the foxlib family; downloaded by the user from circuitpython.org, never shipped here | MIT | — |
 | Atkinson Hyperlegible (Braille Institute of America) and Spline Sans Mono (Sorkin Type) | the page's typefaces, latin subsets as woff2 | SIL OFL 1.1 | `css/fonts/LICENSE-*.txt` |
 

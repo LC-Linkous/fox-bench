@@ -12,6 +12,13 @@ A built image (foxbench-picofox.uf2) also contains:
 - TinyUSB, Copyright (c) 2018 hathach (tinyusb.org) — MIT
   https://github.com/hathach/tinyusb/blob/master/LICENSE
 
+A built ESP32 image (foxbench-esp32c3.bin, -c6, -c5, -s3) also contains:
+
+- ESP-IDF, Copyright (C) Espressif Systems (Shanghai) Co., Ltd. — Apache-2.0,
+  with the components it links (FreeRTOS, lwIP, SPIFFS, the Wi-Fi and PHY
+  libraries) under the licences listed in the ESP-IDF tree
+  https://github.com/espressif/esp-idf/blob/master/LICENSE
+
 Hardware: the AI6YM PicoFox is designed by Giorgi Enterprises LLC dba
 AI6YM.radio (CC BY-NC-SA 4.0). This firmware was written from the published
 schematic and component datasheets; it contains no part of the vendor's

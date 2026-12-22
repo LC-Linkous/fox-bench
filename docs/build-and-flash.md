@@ -108,13 +108,22 @@ a third of the size.
 - The simulator always runs the sources; `.mpy` changes what is written,
   not what the fox does.
 
-## 5. The PicoFox's firmware (foxlib-c)
+## 5. The C firmware (foxlib-c): the PicoFox UF2 and the ESP32 images
 
 ```
    firmware/foxlib-c/picofox/*.c ──► CI: arm-none-eabi-gcc + pico-sdk at pinned versions ──► foxbench-picofox.uf2
                                                                                                + foxbench-picofox.json (fingerprint, RAM budget)
    the site: firmware/foxlib-c/picofox/foxbench-picofox.uf2 ──► Flash tab ──► the RP2040's BOOTSEL drive (a file copy)
    the page: fox.json + defaults.json ──► the FOXBENCH drive ──► the firmware reloads and prints its banner
+```
+
+```
+   firmware/foxlib-c/esp32/main/*.c ──► CI: espressif/idf container, idf.py set-target <chip> build, merge-bin ──► foxbench-esp32c3.bin  (+ .json fingerprint)
+     (one source, four rows: c3, c6, s3 on IDF 5.4.2; c5 on IDF 5.5, the production silicon)                        foxbench-esp32c6.bin
+                                                                                                                      foxbench-esp32c5.bin
+                                                                                                                      foxbench-esp32s3.bin
+   the site: firmware/foxlib-c/esp32/foxbench-<chip>.bin ──► Board tab (esptool-js) ──► the chip's flash at 0x0 (bootloader + partitions + app, merged)
+   the page: fox.json + defaults.json ──► the serial console (`put`; no drive on these boards) ──► the firmware reloads and prints its banner
 ```
 
 Same pattern as the `.mpy` set: built on every push, served from the site,
@@ -135,11 +144,15 @@ Every push to `main` (and every pull request, except the deploy) runs:
               + every simulator scenario,                                                   the job ~3 min
               parity, replay fixtures
    foxlib-c   the PicoFox UF2 (§5)                the ARM toolchain (~100 MB) + pico-sdk    3–4 min
+   esp32      the four ESP32 images (§5),         the espressif/idf container (~2 GB,       8–12 min a row,
+              one matrix row per chip              cached by the runner)                     in parallel; a red
+                                                                                             row only warns
    deploy     the site: page + descriptors +      the artifacts above                       1 min; main only,
-   (Pages)    firmware/ + the UF2 + the .mpy set                                            after the others pass
+   (Pages)    firmware/ + the UF2 + the ESP32                                              after page, sim and
+              images that built + the .mpy set                                             foxlib-c pass
 ```
 
-So yes: the `.mpy` set and the UF2 are rebuilt on every push, and no, it
+So yes: the `.mpy` set, the UF2 and the ESP32 images are rebuilt on every push, and no, it
 does not cost anything you will notice — compiling 23 modules takes under a
 second; the jobs' time is dominated by the things they always did (the
 toolchain download, the smoke test's Chromium, the simulator). A push that
@@ -157,6 +170,7 @@ compiling `.py` on import — and §4 is how to take even that away.
    CircuitPython version   hardware/<board>.json (circuitpython.latest_known, the download page)   you load the .bin
    mpy-cross               firmware/mpy/pins.json                                                  CI fetches it
    ARM toolchain, pico-sdk .github/workflows/ci.yml (TC_URL + sha256, SDK_COMMIT)                  CI fetches them
+   ESP-IDF                 .github/workflows/ci.yml (the esp32 matrix: an image tag per chip)           CI's container
    foxlib                  firmware/foxlib/VERSION; a template's template.json says the range      the page checks it
    the page                js/main.js VERSION; stamped onto css/js links at deploy                 cache-safe
 ```

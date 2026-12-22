@@ -5,7 +5,7 @@ sections validate on both sides, the Payload tab has the cards, the Deploy
 tab sets the clock, templates can declare `needs`, the simulator has the
 hooks and an `rtc` mock. **Phase B built** (page 0.11.0, foxlib 1.4.0):
 `netpayload.py`, the `puzzle-beacon` template, the card's on-the-air
-preview; bench steps 12–14 in `network-fox-bench.md`. **Phase C built**
+preview; bench steps 12–14, now in `docs/bench-runbook.md`. **Phase C built**
 (page 0.12.0, foxlib 1.5.0): `netstealth.py`; bench steps 15–19. **Phase D
 built** (page 0.14.0, foxlib 1.7.0); **G built** (page 0.15.0, foxlib 1.8.0);
 **J built** (page 0.16.0); **H built** (page 0.17.0, foxlib 1.9.0); **E′ built** (page 0.18.0, foxlib 1.10.0;

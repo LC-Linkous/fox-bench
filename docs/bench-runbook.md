@@ -87,17 +87,42 @@ ATTRS{idVendor}=="2e8a", ENV{ID_MM_DEVICE_IGNORE}="1"
 
 (`sudo udevadm control --reload`, replug.)
 
-## 1a. First session on a C-firmware ESP32 (foxlib-c 0.1.16)
+## 1a. A C-firmware ESP32 (foxlib-c 0.1.18 / page 0.18.41)
 
-Flash the site's `foxbench-esp32c3.bin` (under `firmware/foxlib-c/esp32/` on the site, from CI) at `0x0`
-(`esptool.py --chip esp32c3 write_flash 0x0 foxbench-esp32c3.bin`; the Board
-tab's card will do this in a later page), open nothing else on the port, then
-the same command with `--board esp32c3-foxlibc --payload` (the computer's
-Wi-Fi sees the beacon). `wifi-beacon` is the one template on the air; the
-other four boot and report `not in this firmware` in their banner notes —
-expected, they still count as ok. The ESP32 console is the flashing port
-(USB-Serial-JTAG), and deep sleep takes it away: `--fox` with `sleep:
-"deep"` is for a later session.
+Done from the page on 2026-12-22 for the C3, C6 and S3 (rows in the
+hardware log); the C5 is next, on the IDF 5.5 image. The sequence, which
+takes about five minutes a board:
+
+1. Board tab → *Show experimental targets* → **Console-configured fox** →
+   the chip. **Connect** (the port is the chip's USB-Serial-JTAG; nothing
+   else open on it). A board with older firmware shows its version and the
+   "this site builds …" tag.
+2. The firmware card → **Fetch from this site** (the fingerprint is checked
+   against the site's `.json`) → **Flash**. The page disconnects, esptool-js
+   erases and writes at `0x0`, ~20 s on the C3 (its chip erase is the slow
+   part), 6–11 s on the others. **Connect** again: the first boot formats
+   SPIFFS, so the banner can take ~10 s — `version` answers once it is up.
+3. Behavior → `wifi-beacon`, ID → the callsign, Deploy. The two files go
+   over the console (`put`, ~600 bytes each), the fox reloads and prints
+   `cfg=ok radio=ok id=set` and `wifi-ap up: <name> (<MAC>) for 14 s`
+   each cycle.
+4. Bench → **Run diagnostics**: eight steps, all `pass`; save the report.
+   Then look for the SSID in the laptop's Wi-Fi list, and the MAC beside it
+   if the fox.json set one. A phone works as well.
+5. `python3 tools/session_close.py <report>.json --page <version>
+   --note "…seen on the air…"` → `--apply`.
+
+Or from the command line, `tools/hw_smoke.py --port /dev/ttyACM0 --board
+esp32c3-foxlibc --payload` after the flash: it opens the port without
+resetting the chip, drains the banner, and runs the same checks (and
+`--record` keeps the exchange). `wifi-beacon` is the one template on the
+air; the other four boot and report `not in this firmware` in their banner
+notes — expected, they still count as ok. The ESP32 console is the flashing
+port, and deep sleep takes it away: `--fox` with `sleep: "deep"` is for a
+later session. The C6 prints a stream of `W (…) wifi:` lines (rate tables,
+AGC, `11ax … changed to 11N`) every wake — the IDF driver's own chatter,
+not a fault — and every chip says `phy_init: failed to load RF calibration
+data` once after a full erase, then calibrates and stores it.
 
 ## 2. XIAO ESP32-C3 + SA868 re-run (foxlib 1.5.0 / page 0.12.0)
 
