@@ -60,7 +60,7 @@ def main():
         ns = names_for(t); fam = t.get("family")
         rs = []
         for r in log:
-            text = (r["board"] + " " + r["firmware"]).lower()
+            text = (r["board"] + " " + r["firmware"]).lower().replace("foxlib c-", "foxlib-c ")   # an older spelling of the C firmware
             if not any(n in text for n in ns): continue
             # targets sharing one board are told apart by what the row says ran on it
             if fam == "drive" and "vendor" not in text: continue
@@ -100,7 +100,7 @@ def main():
             print(f"  ok      {tid:30} {last['date']}  {last['firmware'][:50]}" + ("" if pv_ok else f"   (not yet on page {pv})"))
         elif st == "experimental":
             print(f"  todo    {tid:30} experimental, {len(rs)} row(s)" + (f", last {last['date']}" if last else ""))
-            queue.append((tid, "first session"))
+            queue.append((tid, "first session" if not rs else f"has {len(rs)} row(s): the rest of its templates, then stable"))
         else:
             print(f"  -       {tid:30} {st}")
     print()

@@ -76,8 +76,10 @@ def main():
     if not ran: sys.exit("report has no template that ran on this board (%d skipped) — nothing to close" % len(skipped))
     date = rep["generated"][:10]
     cp = rep.get("cp_version") or rep.get("circuitpython") or "?"
-    fw = (f"foxlib {rep.get('foxlib', '?')}, page {a.page}" if str(rep.get("foxlib", "")).startswith("c-")   # the C firmware: no CircuitPython under it
-          else f"foxlib {rep.get('foxlib', '?')}, page {a.page}, CircuitPython {cp}")
+    fl = str(rep.get("foxlib", "?"))
+    # the C firmware reports "c-0.1.18": the row says "foxlib-c 0.1.18" (the word bench_queue.py keys the console targets
+    # on, and the PicoFox rows' spelling), and has no CircuitPython under it
+    fw = (f"foxlib-c {fl[2:]}, page {a.page}" if fl.startswith("c-") else f"foxlib {fl}, page {a.page}, CircuitPython {cp}")
     from_page = rep.get("source") == "page diagnostics"
     if a.how is None: a.how = "page Bench → Run diagnostics" + (f" (page {rep.get('page')})" if from_page and rep.get("page") else "") if from_page else "`tools/hw_smoke.py` end to end"
     if from_page:

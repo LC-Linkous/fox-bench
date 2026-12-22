@@ -30,6 +30,12 @@ its fingerprint (`foxbench-picofox.json`) that CI built from that commit.
 - The Board tab's firmware tag ("this site builds 0.1.18 — update from the
   firmware card") no longer runs off the Connection card: badges wrap
   inside the key/value grid.
+- `tools/session_close.py` wrote the C firmware into a row as `foxlib c-0.1.18`,
+  which `tools/bench_queue.py` read as a CircuitPython row: the three
+  2026-12-22 sessions were credited to `esp32c3`/`c6`/`s3` and the queue
+  check failed on `wifi-beacon`'s `boards_tested`. The row now says
+  `foxlib-c 0.1.18` (the PicoFox rows' spelling), the queue reads the old
+  spelling too, and the three rows are corrected.
 - Docs: `docs/boards-and-templates.md` is new — every board against every
   template, payload and contest feature, and what the C firmware runs on
   each ESP32, read off the catalog. `docs/build-and-flash.md` gains the
